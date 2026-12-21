@@ -18,7 +18,7 @@ from pathlib import Path
 
 import fitz
 
-VERSION = "2.0.2"
+VERSION = "2.0.3"
 CRITERIA = {f"{p}.{c}" for p, total in ((1,3),(2,5),(3,4),(4,5),(5,11)) for c in range(1,total+1)}
 CRITERION = re.compile(r"^\s*(?:crit[eé]rio\s+|criterion\s+|indicador\s+|indicator\s+)?([1-5]\.\d{1,2})(?:\.(\d{1,2}))?(?![\d.])(?:\s|[.:;\-–]|$)", re.I)
 DASHES = str.maketrans("‐‑‒–—−", "------")
@@ -239,6 +239,7 @@ def extract_page(p,config):
 def number(raw):
     raw=raw.strip()
     if not re.fullmatch(r"[+-]?\d[\d., ]*",raw): return None
+    if " " in raw and not re.fullmatch(r"\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?",raw): return None
     s=raw.replace(" ","")
     if "," in s and "." in s:
         dec="," if s.rfind(",")>s.rfind(".") else "."
@@ -320,6 +321,8 @@ def meta_candidates(p,metadata_pages=6):
     if metadata_pages and p["page_number"]>metadata_pages: return []  # later pages often describe individual farms or later audit cycles
     result=[]
     def add(field,raw,box,source,evidence,rule):
+        if field=="member_count" and norm(raw) in {"risco atribuido","assigned risk","risk assigned"}:
+            return
         c=candidate(field,raw,p,box,source,evidence,rule)
         if c:
             result.append(c)
@@ -334,12 +337,28 @@ def meta_candidates(p,metadata_pages=6):
     section=None
     for table in p["tables"]:
         for row in table["rows"]:
+            if len(row)>=2:
+                first=norm(row[0]["text"])
+                filled=[c for c in row[1:] if c["text"].strip()]
+                if first=="name" and len(row)>=4 and classify_label(row[2]["text"])=="client_reference":
+                    add("enterprise_name",row[1]["text"],row[1]["bbox_pt"],"native_table","Name | "+row[1]["text"],"client_reference_row")
+                if first=="nome da organizacao" and len(filled)==1 and not row[1]["text"] and filled[0]["bbox_pt"]:
+                    add("enterprise_name",filled[0]["text"],filled[0]["bbox_pt"],"native_table",row[0]["text"]+" | "+filled[0]["text"],"merged_organization_row")
+                if first=="nome do cliente" and filled and filled[0]["bbox_pt"]:
+                    lines=filled[0]["text"].splitlines()
+                    if lines and norm(lines[0]).startswith(("grupo ","fazenda ")) and len(lines)>1:
+                        add("enterprise_name",lines[0],filled[0]["bbox_pt"],"native_table","Nome do Cliente | "+lines[0],"client_group_first_line")
             for j,cell in enumerate(row[:-1]):
                 field=classify_label(cell["text"])
                 if field and row[j+1]["text"] and not classify_label(row[j+1]["text"]):
                     add(field,row[j+1]["text"],box_union([b for b in (cell["bbox_pt"],row[j+1]["bbox_pt"]) if b]),"native_table"," | ".join(c["text"] for c in row),"adjacent_table_cell")
     for l in p["lines"]:
         cells=l["cells"]
+        paired=re.fullmatch(r"Data de emiss[aã]o:?\s+(\d{2}/\d{2}/\d{4})\s+Data de validade:?\s+(\d{2}/\d{2}/\d{4})",l["text"],re.I)
+        if paired:
+            for field,raw in zip(("issue_date","expiration_date"),paired.groups()):
+                add(field,raw,l["bbox_pt"],l["source"],l["text"],"paired_dates")
+            continue
         n=norm(l["text"])
         if re.match(r"^\d+[.)]\s*(organismo de certificacao|certification body details)",n): section="auditor"
         elif re.match(r"^\d+[.)]\s*(organizacao (?:certificada|auditada)|client.?s details)",n): section="client"
