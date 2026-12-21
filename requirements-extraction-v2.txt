@@ -1,0 +1,2 @@
+# PDF engine with tested Python 3.12 compatibility.
+PyMuPDF==1.26.6
