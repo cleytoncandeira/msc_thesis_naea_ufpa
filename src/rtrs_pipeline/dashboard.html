@@ -326,6 +326,34 @@
       avaliações, e uma mesma ocorrência pode aparecer em mais de um documento.
     </p>
     <div class="kpis" id="kpis"></div>
+    <section style="margin-bottom: 32px">
+      <div class="row">
+        <h2>Empresas e grupos de produtores</h2>
+        <small id="orgCount"></small>
+      </div>
+      <div class="tools">
+        <select id="period" aria-label="Base de análise">
+          <option>Menções no acervo atual</option>
+          <option>Escores históricos · 2018–2023</option></select
+        ><input
+          id="orgSearch"
+          type="search"
+          placeholder="Buscar organização"
+          aria-label="Buscar organização"
+        /><button id="orgCSV">Exportar organizações ↓</button>
+      </div>
+      <small id="orgHelp"></small>
+      <div class="scroll" style="max-height: 325px">
+        <table>
+          <thead style="position: sticky; top: 0" id="companyHead"></thead>
+          <tbody id="companyBody"></tbody>
+        </table>
+      </div>
+      <small
+        >Selecione um nome para consultar critérios e relatórios. Contagens
+        brutas dependem da cobertura e podem incluir repetições.</small
+      >
+    </section>
     <div class="grid">
       <section>
         <h2>Critérios com mais menções</h2>
@@ -388,7 +416,7 @@
   </script>
   <script>
     const $ = (id) => document.getElementById(id),
-      [stamp, D, B, E, C, R, L] = JSON.parse($("data").textContent),
+      [stamp, D, B, E, C, R, L, A] = JSON.parse($("data").textContent),
       fmt = (n) => n.toLocaleString("pt-BR"),
       M = new Map(B.map((x) => [x[1], x])),
       sources = new Map(E.map((x) => [x[0] + "|" + x[1], x])),
@@ -456,6 +484,7 @@
       block = "",
       size = 12;
     function go(i, f = "", doc = "", bl = "") {
+      orgSelection = "";
       tab = i;
       exact = doc;
       block = bl;
@@ -485,6 +514,7 @@
       const q = fold($("search").value.trim()),
         f = $("filter").value;
       rows = sets[tab].filter((x) => {
+        if (orgSelection && labels.get(x[0]) !== orgSelection) return false;
         const doc = tab === 2 || tab === 3 ? pdf(x) : x[0];
         if ((exact && doc !== exact) || (block && x[0] !== block)) return false;
         if (
@@ -527,6 +557,9 @@
         });
       }
       $("total").textContent =
+        (orgSelection
+          ? A.company_stats.find((x) => x[0] === orgSelection)[1] + " · "
+          : "") +
         fmt(rows.length) +
         " resultados" +
         (exact ? " · " + file(exact) : "") +
@@ -728,6 +761,165 @@
     $("search").oninput = apply;
     $("filter").onchange = apply;
     $("close").onclick = () => $("detail").close();
+    const labels = new Map(A.org_map);
+    let historical = false;
+    function companies() {
+      const h = historical,
+        q = fold($("orgSearch").value),
+        data = h ? A.historical_companies : A.company_stats;
+      const rows = data
+        .filter((r) => (h || r[0]) && fold(r[h ? 0 : 1]).includes(q))
+        .sort((a, b) => (h ? b[5] - a[5] : b[8] - a[8]));
+      $("companyBody").replaceChildren();
+      $("companyHead").replaceChildren();
+      const cols = h
+        ? [
+            "Organização",
+            "Relatórios",
+            "Início",
+            "Fim",
+            "Média arquivada",
+            "Média dos 28",
+            "Mín.",
+            "Máx.",
+          ]
+        : [
+            "Nome agrupado",
+            "PDFs",
+            "Blocos",
+            "Via capa",
+            "Textos",
+            "Menções",
+            "Redações¹",
+            "Critérios citados",
+          ];
+      const header = el("tr", $("companyHead"));
+      cols.forEach((t) => el("th", header, t));
+      const missing = A.company_stats.find((x) => !x[0]);
+      $("orgCount").textContent = rows.length + " grupos exibidos";
+      $("orgHelp").textContent = h
+        ? data.length
+          ? "2018–2023 · Médias simples por relatório. A coluna arquivada omite 1.1. A nova soma inclui os 28 critérios do CSV antigo. Nenhuma das duas reproduz a escala de 135 pontos da dissertação."
+          : "Arquivo histórico indisponível. Consulte o README."
+        : "Nomes agrupados por grafia, sujeitos a homônimos. Via capa indica blocos com identificação indireta. ¹ Redações distinguem critério, texto e posição da menção. " +
+          (missing ? missing[3] + " blocos sem identificação ficam fora." : "");
+      const values = (r) =>
+        h
+          ? r.slice(0, 8)
+          : [r[1], r[2], r[3], r[4], r[5] + " / " + r[6], r[8], r[9], r[10]];
+      for (let r of rows) {
+        let tr = el("tr", $("companyBody"), null, () => {
+          const info = $("info");
+          info.replaceChildren();
+          $("title").textContent = r[h ? 0 : 1];
+          const note = (t) => el("p", info, t);
+          if (h) {
+            note(
+              "Escore arquivado e soma recalculada. Valores por relatório, sem ligação automática ao acervo atual.",
+            );
+            for (let line of A.historical_rows
+              .filter((x) => x[1] === r[0])
+              .sort((a, b) => a[3] - b[3])) {
+              el("h2", info, line[3] + " · " + line[2]);
+              note(
+                "Certificado " +
+                  line[4] +
+                  " · Arquivado " +
+                  line[5] +
+                  " · Com 1.1 " +
+                  line[6],
+              );
+              const details = el("details", info);
+              el("summary", details, "Pontuação por critério");
+              el(
+                "p",
+                details,
+                criteria
+                  .slice()
+                  .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))
+                  .map((c, i) => c + " → " + line[7 + i])
+                  .join("   |   "),
+              );
+            }
+          } else {
+            note(
+              r[7] +
+                " grafia(s) · " +
+                r[11] +
+                " de " +
+                r[3] +
+                " blocos com menções candidatas. Sem confirmação de infração.",
+            );
+            el("h2", info, "Critérios com menções");
+            const items = A.company_criteria
+              .filter((t) => t[0] === r[0] && t[5] > 0)
+              .sort((a, b) => b[5] - a[5]);
+            if (!items.length)
+              note("Sem menções detectadas. Cumprimento indeterminado.");
+            for (let t of items) {
+              const btn = el(
+                "button",
+                info,
+                t[1] + " · " + t[5] + " menções em " + t[4] + " blocos",
+                () => {
+                  $("detail").close();
+                  go(3, t[1]);
+                  rowsForOrg(r[0]);
+                },
+              );
+            }
+            el("h2", info, "Blocos e fontes");
+            for (let b of B.filter((v) => labels.get(v[1]) === r[0]))
+              el(
+                "button",
+                info,
+                file(b[0]) + " · " + id(b[1]) + " · " + (b[5] || "sem data"),
+                () => show(1, b),
+              );
+          }
+          $("detail").showModal();
+          $("detail").scrollTop = 0;
+        });
+        tr.tabIndex = 0;
+        tr.onkeydown = (e) => {
+          if (e.key === "Enter") tr.click();
+        };
+        values(r).forEach((v) =>
+          el("td", tr, typeof v === "number" ? fmt(v) : v),
+        );
+      }
+      $("orgCSV").onclick = () => {
+        const cell = (v) => {
+          let s = String(v ?? "");
+          if (typeof v !== "number" && /^\s*[-+=@]/.test(s)) s = "'" + s;
+          return '"' + s.replaceAll('"', '""') + '"';
+        };
+        const csv = [cols, ...rows.map(values)]
+          .map((row) => row.map(cell).join(";"))
+          .join("\r\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob(["\uFEFF" + csv], { type: "text/csv" }),
+        );
+        a.download = h ? "escores_historicos.csv" : "organizacoes.csv";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      };
+    }
+    function rowsForOrg(key) {
+      orgSelection = key;
+      apply();
+      $("nav").scrollIntoView();
+    }
+    let orgSelection = "";
+    $("orgSearch").oninput = companies;
+    $("period").onchange = () => {
+      historical = $("period").selectedIndex === 1;
+      $("orgSearch").value = "";
+      companies();
+    };
+    companies();
+
     go(2);
   </script>
 </html>

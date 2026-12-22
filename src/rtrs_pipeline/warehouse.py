@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import duckdb
+from . import companies
 
 TABLES = {
     "blocks": "blocks/blocks",
@@ -272,6 +273,7 @@ def build(root, stamp):
         db.execute("""CREATE VIEW event_review AS SELECT c.candidate_id,c.block_id,c.criterion_id,c.segment,m.indicator,
                  m.register_id,m."check" AS link_check,r.description,r.action_or_evidence
                  FROM candidates c LEFT JOIN matches m USING(candidate_id) LEFT JOIN registers r USING(register_id)""")
+        company_data = companies.build(db, root)
         counts = {
             name: db.execute(f"SELECT count(*) FROM {name}").fetchone()[0]
             for (name,) in db.execute("SHOW TABLES").fetchall()
@@ -287,7 +289,7 @@ def build(root, stamp):
         data = [db.execute(q).fetchall() for q in queries]
     (root / "counts.json").write_text(json.dumps(counts, indent=2), encoding="utf8")
     payload = json.dumps(
-        [stamp, *data], ensure_ascii=False, separators=(",", ":")
+        [stamp, *data, company_data], ensure_ascii=False, separators=(",", ":")
     ).replace("<", r"\u003c")
     html = Path(__file__).with_name("dashboard.html").read_text(encoding="utf8")
     (root / "Observatorio_RTRS.html").write_text(

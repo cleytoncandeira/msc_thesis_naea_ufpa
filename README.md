@@ -66,3 +66,11 @@ Os nomes de organizações e propriedades são candidatos. Evite usá-los como c
 ```
 
 A linha atual substitui os protótipos de extração e as análises experimentais. O acervo completo anterior permanece em [arquivo-pre-plataforma](https://github.com/cleytoncandeira/msc_thesis_naea_ufpa/tree/arquivo-pre-plataforma), incluindo dados processados, notebooks, documentos e testes antigos. Para consultar sem trocar sua cópia de trabalho, use `git fetch origin` e `git worktree add --detach ..\rtrs_historico origin/arquivo-pre-plataforma`.
+
+## Empresas e escore histórico
+
+A seção Empresas permite explorar duas populações separadas. No acervo atual, a chave de nome remove espaços, pontuação, caixa e acentos. Homônimos podem coincidir. Grupos, fazendas e pessoas jurídicas não são intercambiáveis. O campo indirect conta nomes atribuídos a partir da capa. Blocos sem nome ou com rótulos inválidos permanecem na base com chave nula. Menções candidatas podem repetir um caso. O campo distinct_wording conta combinações de critério, texto e ordem da menção. A ausência de menção não recebe ponto positivo.
+
+O escore da dissertação (pp. 24–25) agrega respostas por exigência demonstrada (+1) ou não demonstrada (−1). A tabela histórica vem de data/processed_data/brazil_rtrs_sentiment_analysis.csv no commit 934b2da80e541ba7e265573e0333c5b1b18bbc2d. A soma dos 28 campos daquele CSV diverge do escore arquivado pela contribuição do critério 1.1. Os resultados não reproduzem a distribuição publicada. A média por organização dá peso igual a cada linha do arquivo, sem ponderação por área. Não há imputação nem união automática com nomes do acervo atual.
+
+O código lê o arquivo histórico diretamente do histórico Git, sem trocar de ramo. Em clone raso use git fetch origin arquivo-pre-plataforma e execute de novo. Se o histórico estiver indisponível, o painel atual funciona e a série antiga fica vazia. Tabelas exportadas ao lado do banco e em DuckDB: company_stats, company_criteria, org_map, historical_rows e historical_companies.
