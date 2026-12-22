@@ -18,7 +18,7 @@ from pathlib import Path
 
 import fitz
 
-VERSION = "2.0.3"
+VERSION = "2.0.4"
 CRITERIA = {f"{p}.{c}" for p, total in ((1,3),(2,5),(3,4),(4,5),(5,11)) for c in range(1,total+1)}
 CRITERION = re.compile(r"^\s*(?:crit[eé]rio\s+|criterion\s+|indicador\s+|indicator\s+)?([1-5]\.\d{1,2})(?:\.(\d{1,2}))?(?![\d.])(?:\s|[.:;\-–]|$)", re.I)
 DASHES = str.maketrans("‐‑‒–—−", "------")
@@ -141,9 +141,12 @@ def tesseract_words(p,config):
     def attempt(psm):
         with tempfile.TemporaryDirectory(prefix="rtrs_v2_") as tmp:
             im=Path(tmp)/"page.png"; pm.save(im)
-            proc=subprocess.run([info["exe"],str(im),"stdout","-l","+".join(info["languages"]),"--psm",str(psm),"tsv"],capture_output=True,encoding="utf-8",errors="replace",timeout=config["ocr_timeout"],check=True)
+            proc=subprocess.run([info["exe"],str(im),"stdout","-l","+".join(info["languages"]),"--psm",str(psm),"-c","tessedit_create_tsv=1"],capture_output=True,encoding="utf-8",errors="replace",timeout=config["ocr_timeout"],check=True)
         out=[]
-        for r in csv.DictReader(io.StringIO(proc.stdout),delimiter="\t"):
+        reader=csv.DictReader(io.StringIO(proc.stdout.lstrip("\ufeff")),delimiter="\t",quoting=csv.QUOTE_NONE)
+        if not {"text","conf","left","top","width","height","block_num","par_num","line_num"}.issubset(reader.fieldnames or []):
+            raise RuntimeError("invalid_tesseract_tsv_header")
+        for r in reader:
             try:
                 t=r["text"].strip(); conf=float(r["conf"])
                 if not t or conf<0: continue
@@ -412,6 +415,25 @@ def criterion_candidates(p, active_principle=False):
 def document_job(task):
     path,digest,cache,config=task
     cache=Path(cache)
+    reuse={}
+    if not cache.exists() and config.get("version")=="2.0.4":
+        # Only migrate native/blank pages from the identical 2.0.3 configuration.
+        prev={k:v for k,v in config.items() if k!="signature"}
+        prev["version"]="2.0.3"
+        sig=hashlib.sha256(json.dumps(prev,sort_keys=True).encode()).hexdigest()[:20]
+        previous=cache.parent.parent/sig/cache.name
+        if previous.is_file():
+            try:
+                prior=json.loads(previous.read_text(encoding="utf-8"))
+                if prior["document_sha256"]==digest and prior["cache_signature"]==sig:
+                    reuse={r["page_number"]:r for r in prior["pages"]
+                           if r["extraction_status"] in {"extracted","blank_candidate"}
+                           and r.get("ocr_psm") is None and not r.get("ocr_error")
+                           and r["extraction_method"] in {"native_text","none"}}
+                    for r in reuse.values():
+                        r["reused_from_version"]="2.0.3"
+                        r["original_extracted_at_utc"]=prior.get("extracted_at_utc")
+            except (OSError,ValueError,KeyError,TypeError): reuse={}
     if cache.exists():
         try:
             old=json.loads(cache.read_text(encoding="utf-8"))
@@ -426,7 +448,7 @@ def document_job(task):
             for p in d:
                 if config["max_pages"] and p.number>=config["max_pages"]: break
                 try:
-                    pp=extract_page(p,config); pp["metadata"]=meta_candidates(pp,config["metadata_pages"])
+                    pp=reuse.get(p.number+1) or extract_page(p,config); pp["metadata"]=meta_candidates(pp,config["metadata_pages"])
                     if re.search(r"(?im)^\s*(?:PRINC[IÍ]PIO|PRINCIPLE|PRINCIPIO)\s+[1-5]\b",pp["text"]): active_principle=True
                     pp["criteria"]=criterion_candidates(pp,active_principle)
                 except Exception as e:
