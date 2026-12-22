@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Observatório RTRS · Auditorias</title>
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+  />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f6f0;
+      color: #183d34;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+    }
+    header {
+      background: #103e34;
+      color: white;
+    }
+    .wrap {
+      width: min(1240px, 92%);
+      margin: auto;
+    }
+    .row,
+    header .wrap,
+    nav,
+    .tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header .wrap,
+    .row {
+      justify-content: space-between;
+    }
+    header .wrap {
+      padding: 19px 0;
+    }
+    .brand {
+      font-size: 18px;
+      letter-spacing: -0.5px;
+      font-weight: 650;
+    }
+    .brand span {
+      color: #cde79a;
+    }
+    small,
+    .cap {
+      font-size: 12px;
+      color: #516b62;
+    }
+    .cap {
+      font-weight: 650;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+    }
+    header small {
+      color: #cfe3d9;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font: normal clamp(30px, 4vw, 48px)/1.15 Georgia;
+      letter-spacing: -1.4px;
+      margin: 32px 0 9px;
+    }
+    h2 {
+      font-size: 18px;
+      letter-spacing: -0.4px;
+    }
+    p {
+      color: #50665f;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      margin: 26px 0;
+      border-block: 1px solid #ccd6cb;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      background: white;
+      border: 1px solid #c5cfc5;
+      border-radius: 6px;
+      padding: 9px 13px;
+      cursor: pointer;
+    }
+    input {
+      cursor: text;
+      flex: 1;
+      min-width: 190px;
+    }
+    button:hover,
+    .kpis button:hover,
+    .bar:hover {
+      background: #e5eedb;
+    }
+    button:focus-visible,
+    tr:focus-visible {
+      outline: 3px solid #c88522;
+    }
+    .kpis button {
+      background: none;
+      border: none;
+      text-align: left;
+      padding: 18px 10px 17px 0;
+      font-size: 13px;
+    }
+    .kpis strong {
+      font: normal 34px Georgia;
+      display: block;
+      letter-spacing: -1px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 5%;
+      margin-bottom: 26px;
+    }
+    .bar {
+      display: grid;
+      grid-template-columns: 86px 1fr 52px;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      border: 0;
+      background: none;
+      font-size: 13px;
+      padding: 5px 0;
+      text-align: left;
+    }
+    .bar b {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    i {
+      display: block;
+      height: 10px;
+      background: #dde5da;
+    }
+    i em {
+      display: block;
+      height: 100%;
+      background: #217660;
+    }
+    .bars {
+      margin-top: 12px;
+    }
+    .stack {
+      display: flex;
+      height: 19px;
+      margin: 22px 0 14px;
+      overflow: hidden;
+      border-radius: 3px;
+    }
+    .legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+    .legend button {
+      padding: 5px;
+      background: none;
+      text-align: left;
+      border: 0;
+      font-size: 13px;
+    }
+    .legend button:hover {
+      text-decoration: underline;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-right: 7px;
+      border-radius: 50%;
+    }
+    nav {
+      gap: 20px;
+      border-bottom: 1px solid #bccdc2;
+    }
+    nav button {
+      background: none;
+      padding: 12px 0;
+      border: none;
+      border-radius: 0;
+      border-bottom: 3px solid transparent;
+      font-size: 14px;
+    }
+    nav .on {
+      border-color: #30785e;
+      font-weight: bold;
+    }
+    .tools {
+      margin: 15px 0;
+      font-size: 14px;
+    }
+    #download {
+      background: #194f40;
+      color: white;
+    }
+    .scroll {
+      overflow: auto;
+      background: white;
+      border: 1px solid #d6ded5;
+      border-radius: 8px;
+      margin: 10px 0;
+    }
+    table {
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 13px;
+      min-width: 700px;
+      width: 100%;
+    }
+    td,
+    th {
+      padding: 12px;
+      border-bottom: 1px solid #e4e9e1;
+    }
+    th {
+      background: #e9efe6;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    td {
+      max-width: 380px;
+      overflow-wrap: anywhere;
+    }
+    tbody tr {
+      cursor: pointer;
+    }
+    tbody tr:hover {
+      background: #f2f8e9;
+    }
+    td:first-child {
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    footer {
+      padding: 24px 0 40px;
+    }
+    dialog {
+      color: inherit;
+      border: 0;
+      border-radius: 12px;
+      width: min(780px, 95%);
+      padding: 24px;
+      max-height: 90vh;
+    }
+    dialog::backdrop {
+      background: #06282195;
+    }
+    dialog p {
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+      color: #203f36;
+    }
+    dialog h2 {
+      margin: 14px 0;
+    }
+    dialog .cap {
+      margin: 20px 0 5px;
+    }
+    dialog button {
+      margin: 5px 4px 0 0;
+      font-size: 13px;
+    }
+    dialog .row {
+      position: sticky;
+      top: -24px;
+      background: white;
+      padding: 10px 0;
+    }
+    @media (max-width: 740px) {
+      .kpis {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .tools > * {
+        max-width: 100%;
+      }
+      nav {
+        gap: 8px;
+      }
+      nav button {
+        font-size: 12px;
+      }
+      .kpis button {
+        padding: 9px 0;
+      }
+      .kpis strong {
+        font-size: 28px;
+      }
+    }
+  </style>
+  <header>
+    <div class="wrap">
+      <div class="brand"><span>◒</span> Observatório RTRS</div>
+      <small
+        >NAEA / UFPA &nbsp; · &nbsp; Pesquisa em certificação da soja</small
+      >
+    </div>
+  </header>
+  <main class="wrap">
+    <h1>Auditorias de produção responsável</h1>
+    <p>
+      Explore o que os auditores relataram. Um PDF pode reunir várias
+      avaliações, e uma mesma ocorrência pode aparecer em mais de um documento.
+    </p>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid">
+      <section>
+        <h2>Critérios com mais menções</h2>
+        <small
+          >Posições com termos de não conformidade no texto principal</small
+        >
+        <div class="bars" id="bars"></div>
+      </section>
+      <section>
+        <h2>Gravidade registrada</h2>
+        <small
+          >Linhas das tabelas de não conformidade, incluindo repetições</small
+        >
+        <div class="stack" id="stack"></div>
+        <div class="legend" id="legend"></div>
+        <small
+          >Selecione uma faixa ou um critério para explorar os registros
+          abaixo.</small
+        >
+      </section>
+    </div>
+    <nav id="nav"></nav>
+    <div class="tools">
+      <input
+        type="search"
+        id="search"
+        placeholder="Buscar texto, PDF ou organização"
+        aria-label="Buscar"
+      /><select id="filter" aria-label="Filtro"></select
+      ><button id="clear">Limpar</button
+      ><button id="download">Exportar CSV ↓</button>
+    </div>
+    <div class="row">
+      <strong id="total" aria-live="polite"></strong
+      ><small
+        >Os gráficos mostram o acervo inteiro. Selecione uma linha para ver a
+        fonte.</small
+      >
+    </div>
+    <div class="scroll">
+      <table>
+        <thead id="head"></thead>
+        <tbody id="body"></tbody>
+      </table>
+    </div>
+    <div class="row">
+      <button id="prev">← Anterior</button><small id="page"></small
+      ><button id="next">Próxima →</button>
+    </div>
+    <footer><small id="note"></small></footer>
+  </main>
+  <dialog id="detail">
+    <div class="row">
+      <strong id="title"></strong><button id="close">Fechar ×</button>
+    </div>
+    <div id="info"></div>
+  </dialog>
+  <script type="application/json" id="data">
+    __DATA__
+  </script>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      [stamp, D, B, E, C, R, L] = JSON.parse($("data").textContent),
+      fmt = (n) => n.toLocaleString("pt-BR"),
+      M = new Map(B.map((x) => [x[1], x])),
+      sources = new Map(E.map((x) => [x[0] + "|" + x[1], x])),
+      regs = new Map(R.map((x) => [x[8], x])),
+      cand = new Map(C.map((x) => [x[7], x]));
+    const id = (s) => s.split("#").pop(),
+      file = (s) =>
+        s.replace("audit_report_rtrs", "PDF ").replace(/\.pdf$/i, ""),
+      fold = (s) =>
+        String(s ?? "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase();
+    function el(tag, parent, text, fn) {
+      let n = document.createElement(tag);
+      if (text != null) n.textContent = text;
+      if (fn) n.onclick = fn;
+      parent.append(n);
+      return n;
+    }
+    const tabs = [
+        "Documentos",
+        "Blocos",
+        "Evidências",
+        "Menções candidatas",
+        "Registros de NC",
+      ],
+      sets = [D, B, E, C, R];
+    const level = (x) =>
+      ({ menor: "Menor", maior: "Maior", "maior menor": "Ambas" })[x[3]] ||
+      "Sem nível único";
+    const mentions = (x) =>
+      !["missing", "not_applicable_wording", "no_explicit_nc_term"].includes(
+        x[6],
+      );
+    const org = (x) => M.get(x[0])[4],
+      pdf = (x) => M.get(x[0])[0];
+    const ref = (x) => file(pdf(x)) + " · " + id(x[0]);
+    const cols = [
+      ["PDF", "Páginas", "Blocos", "Posições", "Com texto"],
+      [
+        "PDF · bloco",
+        "Organização candidata",
+        "Data informada",
+        "Certificado",
+        "Textos / 28",
+      ],
+      ["PDF · bloco", "Critério", "Pág.", "Trecho extraído", "Revisão"],
+      ["PDF · bloco", "Critério", "Pág.", "Trecho da menção", "Indicadores"],
+      ["PDF", "Pág.", "Indicador e nível", "Descrição", "Ação ou evidência"],
+    ];
+    const view = [
+      (x) => [file(x[0]), ...x.slice(1)],
+      (x) => [file(x[0]) + " · " + id(x[1]), x[4], x[5], x[6], x[8]],
+      (x) => [ref(x), x[1], x[2], x[3], x[4] ? "Sinalizada" : "—"],
+      (x) => [ref(x), x[1], x[2], x[3], x[4]],
+      (x) => [file(x[0]), x[1], x[2], x[4], x[5]],
+    ];
+    const criteria = [...new Set(E.map((x) => x[1]))],
+      levels = ["Menor", "Maior", "Ambas", "Sem nível único"];
+    let tab = 2,
+      page = 0,
+      rows = [],
+      exact = "",
+      block = "",
+      size = 12;
+    function go(i, f = "", doc = "", bl = "") {
+      tab = i;
+      exact = doc;
+      block = bl;
+      $("search").value = "";
+      $("filter").replaceChildren();
+      let opts = [
+        ["Com blocos", "Sem bloco completo"],
+        ["28 textos", "Com lacunas"],
+        [
+          "Com menção",
+          "Com alerta",
+          "Sem texto",
+          ...criteria,
+          ...criteria.map((k) => "Menção · " + k),
+        ],
+        criteria,
+        levels,
+      ][i];
+      for (let label of ["Todos", ...opts]) el("option", $("filter"), label);
+      $("filter").value = f || "Todos";
+      [...$("nav").children].forEach(
+        (n, j) => (n.className = j === i ? "on" : ""),
+      );
+      apply();
+    }
+    function apply() {
+      const q = fold($("search").value.trim()),
+        f = $("filter").value;
+      rows = sets[tab].filter((x) => {
+        const doc = tab === 2 || tab === 3 ? pdf(x) : x[0];
+        if ((exact && doc !== exact) || (block && x[0] !== block)) return false;
+        if (
+          q &&
+          !fold(
+            x.join(" ") +
+              " " +
+              (tab === 2 || tab === 3 ? doc + " " + org(x) : ""),
+          ).includes(q)
+        )
+          return false;
+        if (f === "Todos") return true;
+        if (tab === 0) return x[2] > 0 === (f === "Com blocos");
+        if (tab === 1) return (+x[8] === 28) === (f === "28 textos");
+        if (tab === 4) return level(x) === f;
+        if (f === "Com menção") return mentions(x);
+        if (f === "Com alerta") return !!x[4];
+        if (f === "Sem texto") return !x[3];
+        if (f.startsWith("Menção · "))
+          return mentions(x) && x[1] === f.split(" · ")[1];
+        return x[1] === f;
+      });
+      page = 0;
+      render();
+    }
+    function render() {
+      $("head").replaceChildren();
+      $("body").replaceChildren();
+      let h = el("tr", $("head"));
+      cols[tab].forEach((t) => el("th", h, t));
+      for (let x of rows.slice(page * size, (page + 1) * size)) {
+        let tr = el("tr", $("body"), null, () => show(tab, x));
+        tr.tabIndex = 0;
+        tr.onkeydown = (e) => {
+          if (e.key === "Enter") tr.click();
+        };
+        view[tab](x).forEach((v) => {
+          let s = String(v ?? "—");
+          el("td", tr, s.length > 105 ? s.slice(0, 104) + "…" : s);
+        });
+      }
+      $("total").textContent =
+        fmt(rows.length) +
+        " resultados" +
+        (exact ? " · " + file(exact) : "") +
+        (block ? " · bloco " + id(block) : "");
+      $("page").textContent =
+        "Página " +
+        (page + 1) +
+        " de " +
+        Math.max(1, Math.ceil(rows.length / size));
+      $("prev").disabled = !page;
+      $("next").disabled = (page + 1) * size >= rows.length;
+      $("download").disabled = !rows.length;
+    }
+    function show(i, x) {
+      const info = $("info");
+      info.replaceChildren();
+      const field = (name, v) => {
+        if (v) {
+          el("div", info, name).className = "cap";
+          el("p", info, v);
+        }
+      };
+      const jump = (label, j, doc, b = "") =>
+        el("button", info, label, () => {
+          $("detail").close();
+          go(j, "", doc, b);
+          $("nav").scrollIntoView();
+        });
+      const doc = i === 2 || i === 3 ? pdf(x) : x[0];
+      $("title").textContent = doc;
+      if (i === 0) {
+        field(
+          "Cobertura",
+          x[1] +
+            " páginas · " +
+            x[2] +
+            " blocos · " +
+            x[4] +
+            " posições com texto",
+        );
+        jump("Blocos deste PDF", 1, doc);
+        jump("Registros deste PDF", 4, doc);
+      }
+      if (i >= 1 && i <= 3) {
+        let b = i === 1 ? x : M.get(x[0]);
+        field(
+          "Bloco " + id(b[1]) + " · páginas " + b[2] + "–" + b[3],
+          (b[4] || "Organização sem identificação") +
+            (b[7] === "document_hint" ? " (indício da capa)" : ""),
+        );
+        field("Data informada", b[5]);
+        field("Certificado", b[6]);
+        if (i === 1) {
+          jump("Ver evidências", 2, doc, b[1]);
+          jump("Ver menções", 3, doc, b[1]);
+        } else {
+          field(
+            "Critério " + x[1] + " · página " + x[2],
+            x[3] || "Sem texto isolado",
+          );
+          if (i === 2) {
+            field("Possível continuação, vínculo pendente", x[5]);
+            field("Alertas técnicos", x[4]);
+            for (let c of C.filter((v) => v[0] === x[0] && v[1] === x[1]))
+              el(
+                "button",
+                info,
+                "Ver menção · " + (c[4] || "sem indicador"),
+                () => show(3, c),
+              );
+          } else {
+            field("Indicadores citados", x[4]);
+            field("Referência a propriedade", x[5]);
+            el("button", info, "Ler evidência", () =>
+              show(2, sources.get(x[0] + "|" + x[1])),
+            );
+          }
+        }
+      }
+      if (i === 4) {
+        field("Página " + x[1] + " · indicador e nível", x[2]);
+        field("Descrição", x[4]);
+        field("Ação corretiva ou evidência apresentada", x[5]);
+        field("Cabeçalho da fazenda", x[7]);
+        field("Alertas técnicos", x[9]);
+      }
+      if (i >= 3) {
+        let links = L.filter((v) => (i === 3 ? v[0] === x[7] : v[1] === x[8]));
+        field(
+          "Associações em verificação",
+          links.length
+            ? "A coincidência de código não confirma a identidade do evento nem o encerramento."
+            : "Nenhum vínculo proposto.",
+        );
+        for (let [a, b, k, s] of links) {
+          let dest = i === 3 ? regs.get(b) : cand.get(a);
+          el(
+            "button",
+            info,
+            k +
+              " · pág. " +
+              dest[i === 3 ? 1 : 2] +
+              " · " +
+              ({
+                compatible_hint: "compatível",
+                level_conflict: "nível divergente",
+                scope_mismatch: "escopo divergente",
+                unknown_scope: "escopo incerto",
+              }[s] || s),
+            () => show(i === 3 ? 4 : 3, dest),
+          );
+        }
+      }
+      if (!$("detail").open) $("detail").showModal();
+      $("detail").scrollTop = 0;
+    }
+    tabs.forEach((s, i) => el("button", $("nav"), s, () => go(i)));
+    [
+      D.length,
+      B.length,
+      E.filter((x) => x[3]).length,
+      C.length,
+      R.length,
+    ].forEach((n, i) => {
+      let b = el("button", $("kpis"), null, () => {
+        go(i);
+        $("nav").scrollIntoView();
+      });
+      el("strong", b, fmt(n));
+      b.append(
+        [
+          "PDFs únicos",
+          "Blocos candidatos",
+          "Posições com texto",
+          "Menções candidatas",
+          "Linhas de registro",
+        ][i],
+      );
+    });
+    let ranking = criteria
+      .map((k) => [k, E.filter((x) => x[1] === k && mentions(x)).length])
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+    for (let [k, n] of ranking) {
+      let b = el("button", $("bars"), null, () => go(2, "Menção · " + k));
+      b.className = "bar";
+      el("span", b, "Critério " + k);
+      el("em", el("i", b)).style.width = (100 * n) / (ranking[0][1] || 1) + "%";
+      el("b", b, fmt(n));
+    }
+    levels.forEach((s, i) => {
+      let n = R.filter((x) => level(x) === s).length,
+        color = ["#216d56", "#c26938", "#966283", "#b1c5b9"][i],
+        fn = () => go(4, s);
+      let bar = el("button", $("stack"), null, fn);
+      bar.style.cssText =
+        "padding:0;border:0;border-radius:0;background:" +
+        color +
+        ";width:" +
+        (100 * n) / (R.length || 1) +
+        "%";
+      bar.title = s + " · " + fmt(n);
+      let b = el("button", $("legend"), null, fn);
+      let d = el("span", b);
+      d.className = "dot";
+      d.style.background = color;
+      b.append(s + " · " + fmt(n));
+    });
+    $("download").onclick = () => {
+      const quote = (v) => {
+        let s = String(v ?? "");
+        if (/^\s*[=+@-]/.test(s)) s = "'" + s;
+        return '"' + s.replaceAll('"', '""') + '"';
+      };
+      const data = [cols[tab], ...rows.map(view[tab])]
+        .map((r) => r.map(quote).join(";"))
+        .join("\r\n");
+      let a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob(["\uFEFF" + data], { type: "text/csv;charset=utf-8" }),
+      );
+      a.download = "RTRS_" + tab + ".csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    };
+    $("note").textContent =
+      "Edição local " +
+      stamp.slice(0, 8) +
+      " · Resultados preliminares. O preenchimento de uma posição não comprova conformidade. Ação apresentada não comprova encerramento. Dados incorporados ao arquivo.";
+    $("prev").onclick = () => {
+      page--;
+      render();
+    };
+    $("next").onclick = () => {
+      page++;
+      render();
+    };
+    $("clear").onclick = () => go(tab);
+    $("search").oninput = apply;
+    $("filter").onchange = apply;
+    $("close").onclick = () => $("detail").close();
+    go(2);
+  </script>
+</html>

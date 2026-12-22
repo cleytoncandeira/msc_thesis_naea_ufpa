@@ -15,3 +15,9 @@ data/processed_data/organized_audit_reports/
 datasets/
 references/*.pdf
 references/*.zip
+
+*.duckdb*
+*.zip
+.env
+.ruff_cache/
+data/processed_data/

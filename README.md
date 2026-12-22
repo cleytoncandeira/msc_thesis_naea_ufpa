@@ -1,62 +1,68 @@
-# Análise dos Relatórios de Auditoria da Round Table on Responsible Soy (RTRS)
+# Observatório RTRS
 
-Este repositório documenta um projeto de pesquisa voltado a avaliar os efeitos econômicos e financeiros que a certificação **RTRS (Round Table on Responsible Soy)** pode trazer para empresas certificadas na Amazônia, especificamente. Por meio de uma abordagem sistemática de coleta, extração e análise de dados, buscou-se identificar se e como a certificação impacta a competitividade das organizações no mercado de soja responsável.
+Base local para a pesquisa sobre certificação da soja e auditorias de produção responsável no NAEA/UFPA. Uma execução gera uma edição do banco DuckDB, as tabelas de rastreabilidade e um painel HTML que funciona offline. Os dados incorporados ao painel incluem nomes e trechos dos relatórios. Mantenha os resultados em ambiente privado até revisar sua divulgação.
 
----
+## Executar no Windows
 
-## Contexto do Problema
+Use Python 3.12 e PowerShell na raiz do projeto. Se precisar criar o ambiente, execute `py -3.12 -m venv .venv` uma vez.
 
-A RTRS disponibiliza, de maneira pública, relatórios de auditoria que descrevem o nível de conformidade das empresas em relação aos princípios e critérios de sustentabilidade. Esses relatórios podem ser acessados no site oficial:  
-[https://responsiblesoy.org/public-audit-reports?lang=en](https://responsiblesoy.org/public-audit-reports?lang=en)
+```powershell
+& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+& .\.venv\Scripts\python.exe .\pipeline.py
+```
 
-A **questão central** da pesquisa consiste em investigar quais **efeitos econômicos-financeiros** a certificação da RTRS produz nas empresas que adotam seus critérios. Ao identificar, classificar e analisar os dados provenientes dos relatórios, é possível verificar o grau de conformidade de cada empresa e, cruzando com demais bases de dados, correlacionar possíveis ganhos (ou prejuízos) decorrentes da certificação.
+Por padrão a entrada é `outputs/extraction_v203`. A reprodução utiliza `pages.jsonl`, `rtrs_tables.zip` e `nc_registers.zip` da mesma extração. Quando faltam os ZIPs, a geração da geometria requer os PDFs nos caminhos registrados e, para as avaliações, `documents.csv`. Para trocar de corpus ou atualizar PDFs use a reconstrução completa. O modo padrão não monitora alterações dos originais.
 
----
+```powershell
+# Reconstruir a partir dos PDFs, incluindo a extração e a geometria
+& .\.venv\Scripts\python.exe .\pipeline.py --pdfs .\data\external_data\audit_reports
 
-## Metodologia de Resolução
+# Reproduzir uma extração armazenada em outro diretório
+& .\.venv\Scripts\python.exe .\pipeline.py --source .\minha_extracao
 
-1. **Coleta de Dados (Web Scrapping)**  
-   - **Tarefa 1**: Desenvolvi um algoritmo *web scrapping* para coletar os relatórios de auditoria públicos disponibilizados pela RTRS nesse [link](https://github.com/cleytoncandeira/msc_thesis_naea_ufpa/tree/main/scripts/data_scrapping).  
+# Abrir a última edição válida, sem recalcular
+& .\.venv\Scripts\python.exe .\pipeline.py --open
+```
 
-2. **Extração e Transformação de Informações**  
-   - **Tarefa 2**: Extrair dados dos arquivos PDF coletados (por exemplo, localização geográfica, datas, indicadores de conformidade e outras variáveis de auditoria).  
-   - As informações foram convertidas em uma **base de dados** unificada, que permite consultas, atualizações e análises estatísticas.  
-   - Técnicas de raspagem de texto (OCR, parsing de PDF, etc.) foram empregadas para assegurar a integridade e a consistência dos dados nesse [link](https://github.com/cleytoncandeira/msc_thesis_naea_ufpa/blob/main/scripts/data_reader/pre_processing_jsonl_files.ipynb).
-   - A documentação do pipeline local de leitura/anotação está em [`scripts/data_reader/README.md`](scripts/data_reader/README.md).
+Para PDFs digitalizados, disponibilize o Tesseract com por, eng e spa. Confira o diagnóstico de OCR no resumo da extração. A análise de blocos requer pelo menos uma sequência completa reconhecida de 28 códigos. Relatórios fora desse padrão aparecem na cobertura quando há blocos no corpus.
 
-3. **Análise por LLM (Large Language Models)**  
-   - **Tarefa 3**: Utilizou-se de um modelo de LLM para realizar análise de texto, identificando se as empresas cumprem ou deixam de cumprir cada princípio estabelecido pela RTRS nesse [link](https://www.kaggle.com/code/cleytoncandeira/llama2-content-analysis).  
+## Estrutura
 
----
+- `pipeline.py` coordena a execução. Use `--no-browser` para processamento em lote e `--output` para outro destino.
+- `src/rtrs_pipeline/extract.py` e `extraction_v2.py` tratam leitura, hashes, OCR e geometria.
+- `audit_blocks`, `audit_identity`, `audit_evidence` e `audit_cells` delimitam blocos e extraem textos.
+- `audit_signals`, `audit_context`, `audit_events` e `audit_registers` identificam menções, referências e vínculos candidatos.
+- `warehouse.py` verifica esquemas, chaves e cardinalidade antes de gerar o DuckDB e incorporar uma cópia dos dados de consulta em `dashboard.html`.
 
-## Estrutura do Repositório
+O programa publica em `outputs/observatorio/<edição UTC>/`. O ponteiro `LATEST` só muda após sucesso. Cada edição contém `rtrs.duckdb`, `Observatorio_RTRS.html`, `run.log`, `manifest.json`, contagens e intermediários. As revisões manuais devem ficar fora dos modelos gerados. A edição anterior permanece disponível. A execução com PDFs conserva os dados brutos extraídos em `outputs/observatorio/extraction`. Uma falha de leitura pode deixar essa extração para diagnóstico.
 
-- `data/`  
-  Contém a base de dados consolidada extraída dos PDFs.  
-- `scripts/`  
-  Inclui os códigos de *web scrapping*, extração, limpeza e transformação dos dados.  
-- `notebooks/`  
-  Abriga os notebooks ou arquivos relativos às análises estatísticas e ao uso de LLM para avaliação de conformidade.
-- `tests/`  
-  Abriga os testes necessários dos scripts.
-- `README.md`  
-  Este arquivo, oferecendo uma visão geral do projeto, do problema e dos objetivos.
+## Como ler a base
 
----
+Selecione um critério ou uma gravidade no gráfico para filtrar a tabela. Os gráficos resumem todo o acervo. Nos detalhes de uma menção, os botões de associação permitem consultar as linhas correspondentes e voltar à evidência. O CSV exporta as colunas da lista filtrada, incluindo todas as páginas de resultados. Para análises completas use o banco.
 
-## Como Contribuir
+| Tabela | Unidade e chave |
+| --- | --- |
+| documents, coverage | PDF pelo hash document_id. A visão coverage inclui os documentos sem bloco |
+| blocks, identity_labels | Bloco candidato por block_id. Identidade, data e certificado são rótulos preliminares |
+| evidence, signals | Uma posição por block_id e criterion_id |
+| candidates | Uma menção selecionada por candidate_id |
+| registers | Uma linha de origem por register_id, mesmo quando contém vários indicadores |
+| matches | Associação candidata entre menção, indicador e linha |
+| event_review | Visão expandida para conferência. Uma menção pode aparecer várias vezes |
 
-1. **Clonar ou fazer *fork*** deste repositório.  
-2. **Instalar as dependências** `requirements.txt`
-3. **Enviar *Pull Requests*** ou **abrir *issues*** com sugestões de melhorias, correções ou recursos adicionais.  
+```sql
+SELECT pdf, blocks, positions, extracted FROM coverage ORDER BY blocks DESC;
+SELECT criterion_id, count(*) AS mentions, count(DISTINCT wording_id) AS wording_positions
+FROM candidates GROUP BY criterion_id ORDER BY mentions DESC;
+SELECT level_terms, count(*) AS register_rows FROM registers GROUP BY level_terms;
+```
 
----
+Os nomes de organizações e propriedades são candidatos. Evite usá-los como chaves. A série completa de códigos não confirma uma auditoria efetivamente realizada. Texto repetido não permite decidir sozinho se houve reincidência. Uma ação declarada não comprova encerramento. A ausência da expressão NC não confirma conformidade. Escopo e gravidade podem divergir entre fontes. Preserve vínculos como hipóteses até validação independente. O painel não calcula taxas de infração.
 
-## Referências e Contato
+## Testar e recuperar o histórico
 
-- **Round Table on Responsible Soy (RTRS)**  
-  [https://responsiblesoy.org/](https://responsiblesoy.org/)
-- **Relatórios Públicos de Auditoria**  
-  [https://responsiblesoy.org/public-audit-reports?lang=en](https://responsiblesoy.org/public-audit-reports?lang=en)
+```powershell
+& .\.venv\Scripts\python.exe -m unittest discover -s tests
+```
 
-Para dúvidas ou esclarecimentos adicionais, sinta-se à vontade para criar uma *issue* neste repositório ou entrar em contato diretamente com o autor.  
+A linha atual substitui os protótipos de extração e as análises experimentais. O acervo completo anterior permanece em [arquivo-pre-plataforma](https://github.com/cleytoncandeira/msc_thesis_naea_ufpa/tree/arquivo-pre-plataforma), incluindo dados processados, notebooks, documentos e testes antigos. Para consultar sem trocar sua cópia de trabalho, use `git fetch origin` e `git worktree add --detach ..\rtrs_historico origin/arquivo-pre-plataforma`.
