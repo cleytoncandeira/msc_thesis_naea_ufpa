@@ -53,7 +53,7 @@ def validate(rows, allowed):
         if (
             k in seen
             or k not in allowed
-            or row["decision"] not in ("C", "NC", "NA", "U")
+            or row["decision"] not in ("C", "NC", "NA", "U", "SE")
         ):
             raise ValueError(f"Decisão inválida, duplicada ou fora de escopo {k}")
         if (
@@ -75,16 +75,32 @@ def link(a, b):
     return "revisar_vinculo"
 
 
+def documentary(db):
+    db.execute("""create view criterion_scores as
+    with cells as (select block_id,criterion_id,bool_and(trim("value")='0') and count("value")=count(*) as zeros
+      from cell_sources where role='match' group by all),
+    classified as (select a.block_id,a.pdf,a.criterion_id,a.marker_page,a.possible_blank,a.version_hint,a.org_key,a.origin,
+      case when trim(a.passage)='0' or (coalesce(trim(a.passage),'')='' and cells.zeros) then 'zero'
+           when coalesce(trim(a.passage),'')='' then 'vazio' else 'texto_pendente' end as basis
+      from assessment a left join cells using(block_id,criterion_id))
+    select *,case when basis in ('zero','vazio') then 'SE' else 'U' end as documentary_status,
+      case when basis in ('zero','vazio') then -1 end as points from classified""")
+    db.execute("""create view documentary_scores as select block_id,pdf,possible_blank,version_hint,org_key,
+      count(*) as positions,count(points) as without_evidence,count(*)-count(points) as pending,
+      sum(points) as partial_balance,case when count(points)=count(*) then sum(points) end as balance
+      from criterion_scores group by all""")
+
+
 def score(db):
     db.execute("""create view block_scores as with totals as (
       select r.block_id,min(a.entity_id) as entity_id,count(*) as reference_count,
       count(*) filter(where decision='C') as c,count(*) filter(where decision='NC') as nc,
-      count(*) filter(where decision='NA') as na from review_indicators r left join adjudicated a using(block_id,indicator) group by 1)
-      select *,reference_count-c-nc-na as pending,
-      case when c+nc+na=reference_count and c+nc>0 then c-nc end as balance,
-      case when c+nc+na=reference_count and c+nc>0 then round(100.0*c/(c+nc),2) end as compliance_pct from totals""")
-    db.execute("""create view entity_scores as select entity_id,count(*) as complete_blocks,sum(c) as c,sum(nc) as nc,
-      sum(balance) as balance,round(100.0*sum(c)/sum(c+nc),2) as compliance_pct
+      count(*) filter(where decision='SE') as se,count(*) filter(where decision='NA') as na from review_indicators r left join adjudicated a using(block_id,indicator) group by 1)
+      select *,reference_count-c-nc-se-na as pending,
+      case when c+nc+se+na=reference_count and c+nc+se>0 then c-nc-se end as balance,
+      case when c+nc+se+na=reference_count and c+nc+se>0 then round(100.0*c/(c+nc+se),2) end as compliance_pct from totals""")
+    db.execute("""create view entity_scores as select entity_id,count(*) as complete_blocks,sum(c) as c,sum(nc) as nc,sum(se) as se,
+      sum(balance) as balance,round(100.0*sum(c)/sum(c+nc+se),2) as compliance_pct
       from block_scores where balance is not null group by entity_id""")
 
 
@@ -160,6 +176,7 @@ def build(db, root):
         [dict(block_id=b, indicator=i) for b, i in sorted(allowed)],
         fields,
     )
+    documentary(db)
     score(db)
     if (
         db.execute("select count(*) from assessment").fetchone()
@@ -174,6 +191,8 @@ def build(db, root):
         "assessment",
         "organization_screen",
         "review_indicators",
+        "criterion_scores",
+        "documentary_scores",
         "block_scores",
         "entity_scores",
     ):

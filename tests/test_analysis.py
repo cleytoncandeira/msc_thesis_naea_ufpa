@@ -92,3 +92,43 @@ class Analysis(unittest.TestCase):
             )
             db.execute("update adjudicated set decision='NA'")
             self.assertFalse(db.execute("select * from entity_scores").fetchall())
+
+    def test_documentary_absence(self):
+        from rtrs_pipeline.analysis import documentary
+
+        with duckdb.connect() as db:
+            db.execute(
+                """create table assessment as select 'b' block_id,'p' pdf,c criterion_id,1 marker_page,false possible_blank,'3.1' version_hint,null org_key,'original' origin,v passage from (values ('1.1',null),('1.2',' '),('1.3','0'),('2.1','texto')) t(c,v)"""
+            )
+            db.execute(
+                """create table cell_sources as select 'b' block_id,'1.1' criterion_id,'match' as role,'0' as "value" from range(2)"""
+            )
+            documentary(db)
+            self.assertEqual(
+                db.execute(
+                    "select basis,points from criterion_scores order by criterion_id"
+                ).fetchall(),
+                [("zero", -1), ("vazio", -1), ("zero", -1), ("texto_pendente", None)],
+            )
+            self.assertEqual(
+                db.execute(
+                    "select partial_balance,balance from documentary_scores"
+                ).fetchone(),
+                (-3, None),
+            )
+
+    def test_se_not_nc(self):
+        with duckdb.connect() as db:
+            db.execute(
+                "create table review_indicators as select 'b' block_id,i indicator from range(2) t(i)"
+            )
+            db.execute(
+                "create table adjudicated as select *, 'e' entity_id,case when indicator=0 then 'SE' else 'C' end decision from review_indicators"
+            )
+            score(db)
+            self.assertEqual(
+                db.execute(
+                    "select nc,se,balance,compliance_pct from entity_scores"
+                ).fetchone(),
+                (0, 1, 0, 50),
+            )

@@ -116,13 +116,13 @@ O mesmo pipeline gera os novos CSVs na pasta indicada por LATEST e tabelas no Du
 
 ### Decisões verificadas
 
-Copie decision_template.csv para fora de outputs uma vez. Trabalhe em UTF-8 com vírgula e códigos como texto. Não altere block_id e indicator. Consulte review_indicators.csv e a fonte original. Preencha decision com C para cumprimento, NC para descumprimento, NA para inaplicável ou U para indeterminado. Informe reviewer, source com página e justificativa, entity_id estável da unidade identificada e norm_confirmed igual a BR_SOJA_4.0 somente após conferir a norma e o escopo. Linhas totalmente em branco depois das chaves ficam pendentes.
+Copie decision_template.csv para fora de outputs uma vez. Trabalhe em UTF-8 com vírgula e códigos como texto. Não altere block_id e indicator. Consulte review_indicators.csv e a fonte original. Preencha decision com C para cumprimento, NC para descumprimento, SE para ausência de evidência de cumprimento, NA para inaplicável ou U para indeterminado. Informe reviewer, source com página e justificativa, entity_id estável da unidade identificada e norm_confirmed igual a BR_SOJA_4.0 somente após conferir a norma e o escopo. Linhas totalmente em branco depois das chaves ficam pendentes.
 
 ```powershell
 & .\.venv\Scripts\python.exe .\pipeline.py --decisions .\data\history\decisoes.csv --no-browser
 ```
 
-A execução inclui o hash das decisões no manifesto. Duas decisões para a mesma chave, códigos fora do catálogo ou entidades conflitantes no bloco impedem publicação. Em block_scores.csv, U e ausências bloqueiam a nota. Se houver 108 decisões conclusivas e ao menos um item aplicável, balance = C menos NC e compliance_pct = 100 × C / (C + NC). entity_scores.csv soma somente blocos completos, com peso igual por indicador aplicável. Verifique duplicações de auditorias antes de interpretar a série. Esta escala experimental não reproduz os 135 pontos da dissertação.
+A execução inclui o hash das decisões no manifesto. Duas decisões para a mesma chave, códigos fora do catálogo ou entidades conflitantes no bloco impedem publicação. Em block_scores.csv, U e decisões ausentes bloqueiam a nota. Se houver 108 decisões conclusivas e ao menos um item aplicável, balance = C menos NC menos SE e compliance_pct = 100 × C / (C + NC + SE). entity_scores.csv soma somente blocos completos, com peso igual por indicador aplicável. Verifique duplicações de auditorias antes de interpretar a série. Esta escala experimental não reproduz os 135 pontos da dissertação.
 
 ## Reconciliação das posições sem texto
 
@@ -134,6 +134,10 @@ Use a opção abaixo na raiz do projeto para conferir todos os zeros residuais n
 
 O processo confere o SHA-256 do documento e relê o texto de cada retângulo marcado como zero. Havendo divergência, a edição não é publicada. Sem a opção, verified_zero_positions fica nulo. A checagem não avalia outros campos, imagens, aplicabilidade ou acurácia das respostas.
 
-Em quality.json, potential_pct inclui sugestões, inclusive fragmentos datados. accounted_pct também inclui posições para as quais todas as células candidatas contêm apenas zero. O denominador contém 28 posições por bloco reconhecido. Não inclui relatórios sem bloco. residual_review.csv contém uma linha por posição ainda sem texto e residual_cells.csv traz seus recortes candidatos, inclusive duplicidades. Um zero permanece sem interpretação. Nenhum desses procedimentos gera decisão de cumprimento.
+Em quality.json, potential_pct inclui sugestões, inclusive fragmentos datados. accounted_pct também inclui posições para as quais todas as células candidatas contêm apenas zero. O denominador contém 28 posições por bloco reconhecido. Não inclui relatórios sem bloco. residual_review.csv contém uma linha por posição ainda sem texto e residual_cells.csv traz seus recortes candidatos, inclusive duplicidades. Um zero recebe SE no escore documental. Nenhum desses procedimentos gera decisão de cumprimento.
 
 As regras adicionais buscam a célula à direita do título, distinguem remissões internas de cabeçalhos e encerram o trecho antes de seções de custódia. O trecho datado pode cobrir só uma parte da auditoria. Consulte a página completa antes de usá-lo. Mudam gaps, company_coverage, assessment, organization_screen e version_matrix. Os textos originais e decisões permanecem preservados.
+
+## Escore documental
+
+criterion_scores.csv atribui SE e −1 uma vez por par bloco e critério quando há zero ou vazio após recuperação. documentary_scores.csv agrega esses pontos por bloco. Texto em análise fica pendente. O saldo parcial não representa a nota final. Os possíveis formulários vazios permanecem sinalizados, sem atribuição a uma empresa pelo simples fato de estarem no mesmo PDF. SE não incrementa a contagem de NCs. No escore por indicador, use SE somente para a exigência individual revisada. Não some as duas escalas.
