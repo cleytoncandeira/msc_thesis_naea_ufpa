@@ -31,7 +31,11 @@ def spatial(ctx, page):
     words = page.get("words", [])
     lines = ctx["raw_context"].splitlines()
     anchors = [w for w in words if w[4].rstrip(".") == code]
-    if len(anchors) != 1 or not lines or not lines[0].startswith(code + ". "):
+    if (
+        len(anchors) != 1
+        or not lines
+        or not re.match(re.escape(code) + r"\.?\s", lines[0])
+    ):
         return "", "", []
     x, y = anchors[0][:2]
     rows = []
@@ -46,7 +50,7 @@ def spatial(ctx, page):
         row.sort(key=lambda w: w[0])
         text = " ".join(w[4] for w in row)
         if i and re.match(
-            r"^(?:[1-5]\.\d+\.?\s|principio\b|requisito|anexo|pag(?:ina)?\b)",
+            r"^(?:[1-5]\.\d+\.?\s|ce_mod_|imaflora - instituto|principio\b|requisito|anexo|pag(?:ina)?\b)",
             norm(text),
         ):
             break
@@ -71,3 +75,41 @@ def spatial(ctx, page):
             max(w[3] for w in body),
         ],
     )
+
+
+def adjacent(ctx, page):
+    """Locate a unique answer whose vertical extent contains the label midpoint."""
+    c = re.escape(ctx["criterion_id"])
+    matches = []
+    for t in page["tables"]:
+        cells = [
+            (norm(v), v, b)
+            for row, boxes in zip(t["rows"], t["cells"])
+            for v, b in zip(row, boxes)
+            if v and b
+        ]
+        for label, _, box in cells:
+            if not re.match(
+                r"^(?:criterio |4 )?" + c + r"(?:\s|:|$)", label
+            ) and not re.fullmatch("[a-z]" + c, label):
+                continue
+            mid = (box[1] + box[3]) / 2
+            for s, v, b in cells:
+                if (
+                    b[0] < box[2] - 1
+                    or not b[1] < mid < b[3]
+                    or len(s) < 32
+                    or not re.search("[a-z]", s)
+                ):
+                    continue
+                if re.search(r"\bcriterio [1-5]\.\d+\b", s):
+                    continue
+                matches.append((v, b))
+    if matches:
+        longest = max(matches, key=lambda h: len(norm(h[0])))[0]
+        if all(norm(v) in norm(longest) for v, b in matches):
+            matches = [p for p in matches if p[0] == longest]
+    if len({norm(v) for v, b in matches}) == 1:
+        v, b = matches[0]
+        return "celula_alinhada", v, b
+    return "", "", []

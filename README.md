@@ -123,3 +123,17 @@ Copie decision_template.csv para fora de outputs uma vez. Trabalhe em UTF-8 com 
 ```
 
 A execução inclui o hash das decisões no manifesto. Duas decisões para a mesma chave, códigos fora do catálogo ou entidades conflitantes no bloco impedem publicação. Em block_scores.csv, U e ausências bloqueiam a nota. Se houver 108 decisões conclusivas e ao menos um item aplicável, balance = C menos NC e compliance_pct = 100 × C / (C + NC). entity_scores.csv soma somente blocos completos, com peso igual por indicador aplicável. Verifique duplicações de auditorias antes de interpretar a série. Esta escala experimental não reproduz os 135 pontos da dissertação.
+
+## Reconciliação das posições sem texto
+
+Use a opção abaixo na raiz do projeto para conferir todos os zeros residuais nos originais. O diretório precisa conter os PDFs correspondentes, com os nomes da extração.
+
+```powershell
+& .\.venv\Scripts\python.exe .\pipeline.py --verify-pdfs .\data\external_data\audit_reports
+```
+
+O processo confere o SHA-256 do documento e relê o texto de cada retângulo marcado como zero. Havendo divergência, a edição não é publicada. Sem a opção, verified_zero_positions fica nulo. A checagem não avalia outros campos, imagens, aplicabilidade ou acurácia das respostas.
+
+Em quality.json, potential_pct inclui sugestões, inclusive fragmentos datados. accounted_pct também inclui posições para as quais todas as células candidatas contêm apenas zero. O denominador contém 28 posições por bloco reconhecido. Não inclui relatórios sem bloco. residual_review.csv contém uma linha por posição ainda sem texto e residual_cells.csv traz seus recortes candidatos, inclusive duplicidades. Um zero permanece sem interpretação. Nenhum desses procedimentos gera decisão de cumprimento.
+
+As regras adicionais buscam a célula à direita do título, distinguem remissões internas de cabeçalhos e encerram o trecho antes de seções de custódia. O trecho datado pode cobrir só uma parte da auditoria. Consulte a página completa antes de usá-lo. Mudam gaps, company_coverage, assessment, organization_screen e version_matrix. Os textos originais e decisões permanecem preservados.

@@ -31,7 +31,7 @@ def sha(p):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def build(source, output, pdfs=None, decisions=None):
+def build(source, output, pdfs=None, decisions=None, verify_pdfs=None):
     output.mkdir(exist_ok=True, parents=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     final = output / stamp
@@ -98,7 +98,7 @@ def build(source, output, pdfs=None, decisions=None):
                 not (work / "nc_registers.zip").exists(),
             )
             step("08 Registros de NC", audit_registers.main)
-            step("09 Diagnóstico", quality.main)
+            step("09 Diagnóstico", quality.main, verify_pdfs)
             step("10 DuckDB e painel", warehouse.build, stamp)
         inputs = {
             p.name: sha(p)

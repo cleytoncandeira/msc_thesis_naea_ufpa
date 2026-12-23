@@ -68,3 +68,102 @@ class Quality(unittest.TestCase):
             + "\nRelatório Resumo Público\nGC FORM IT 016-06\nAuditoria RTRS Aprovado em 2021",
         )
         self.assertEqual(suggestion(ctx), text)
+
+
+class Residual(unittest.TestCase):
+    def test_zero(self):
+        from rtrs_pipeline.quality import zero_only
+
+        row = dict(block_id="x", criterion_id="5.9", value="0")
+        self.assertEqual(zero_only([row, row]), {("x", "5.9")})
+        self.assertFalse(zero_only([row, dict(row, value="outra")]))
+
+    def test_boundary(self):
+        from rtrs_pipeline.quality import bounded
+
+        body = "Não há campos de produção de sementes na propriedade."
+        ctx = dict(
+            criterion_id="5.11",
+            raw_context="CRITÉRIO 5.11 - Prevenir novas\ndoenças.\n"
+            + body
+            + "\nREQUISITOS DE CADEIA DE CUSTÓDIA PARA PRODUTORES\noutro texto",
+        )
+        self.assertEqual(bounded(ctx), body)
+        self.assertFalse(bounded(dict(ctx, criterion_id="5.1")))
+
+    def test_reference(self):
+        from rtrs_pipeline.quality import bounded
+
+        ctx = dict(
+            criterion_id="4.4",
+            raw_context="(Criterio 4.4).\nCumplimiento anterior\nCriterio 4.4: Expansión\nCumplimiento verificado por imágenes",
+        )
+        self.assertEqual(bounded(ctx), "Cumplimiento verificado por imágenes")
+
+    def test_aligned(self):
+        from rtrs_pipeline.spatial import adjacent
+
+        text = "Resposta documental sobre as práticas de manejo."
+        t = dict(
+            rows=[["CRITÉRIO 5.1", text]], cells=[[[0, 0, 10, 10], [10, 0, 25, 10]]]
+        )
+        ctx = dict(criterion_id="5.1")
+        self.assertEqual(adjacent(ctx, dict(tables=[t]))[1], text)
+        self.assertFalse(adjacent(dict(criterion_id="5.10"), dict(tables=[t]))[1])
+        self.assertFalse(
+            adjacent(
+                ctx,
+                dict(
+                    tables=[
+                        t,
+                        dict(
+                            t,
+                            rows=[
+                                ["5.1", "Outra resposta sobre o manejo da propriedade."]
+                            ],
+                        ),
+                    ]
+                ),
+            )[1]
+        )
+
+    def test_dated(self):
+        from rtrs_pipeline.quality import dated
+
+        ctx = dict(
+            criterion_id="2.3",
+            raw_context="Auditoria Novembro 2022\n2.3  " + ("texto " * 22),
+        )
+        self.assertEqual(dated(ctx, dict(tables=[]))[0], "fragmento_datado")
+        self.assertFalse(dated(dict(ctx, criterion_id="2.4"), dict(tables=[]))[0])
+
+
+class Verify(unittest.TestCase):
+    def test_original(self):
+        import hashlib
+        import tempfile
+
+        import fitz
+
+        from rtrs_pipeline.quality import verify_cells
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with fitz.open() as doc:
+                doc.new_page().insert_text((40, 40), "0")
+                doc.save(root / "a.pdf")
+            row = dict(
+                pdf="a.pdf",
+                block_id="sha256:"
+                + hashlib.sha256((root / "a.pdf").read_bytes()).hexdigest()
+                + "#1",
+                page="1",
+                bbox="[10,10,100,100]",
+            )
+            verify_cells(root, [row])
+            for bad in (
+                dict(row, block_id="other"),
+                dict(row, bbox="[150,150,200,200]"),
+            ):
+                with self.assertRaises(ValueError):
+                    verify_cells(root, [bad])

@@ -16,6 +16,11 @@ def main():
     src.add_argument("--source", type=Path, default=ROOT / "outputs/extraction_v203")
     src.add_argument("--pdfs", type=Path)
     src.add_argument("--open", action="store_true")
+    parser.add_argument(
+        "--verify-pdfs",
+        type=Path,
+        help="Conferir células com zero na pasta dos PDFs originais",
+    )
     parser.add_argument("--decisions", type=Path)
     parser.add_argument("--output", type=Path, default=ROOT / "outputs/observatorio")
     parser.add_argument("--no-browser", action="store_true")
@@ -24,7 +29,9 @@ def main():
     folder = (
         dest / (dest / "LATEST").read_text().strip()
         if args.open
-        else build(args.source.resolve(), dest, args.pdfs, args.decisions)
+        else build(
+            args.source.resolve(), dest, args.pdfs, args.decisions, args.verify_pdfs
+        )
     )
     page = folder / "Observatorio_RTRS.html"
     if not page.is_file():
