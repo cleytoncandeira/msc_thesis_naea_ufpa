@@ -186,3 +186,9 @@ python pipeline.py --cleanup-empty remove apenas diretórios vazios nas árvores
 Com model_suggestions.csv existente, --pilot 0 também produz pilot_audit.csv sem chamar Ollama. O arquivo de entrada é preservado. model_status mantém a proposta do modelo. status registra a saída após controles conservadores e control explica a regra aplicada. justificativa pertence ao modelo original. Releia a evidência quando houver divergência. A comparação exige os textos da mesma edição. Guarde o CSV original antes de iniciar novas chamadas. A mudança de instruções invalida as chaves de cache do piloto anterior.
 
 A guarda central do mapa é opcional. C exige marcadores textuais mínimos na citação principal. NC requer constatação explícita ligada ao código exato. Em 5.2.2, um relato de ausência de remoção ciliar pode gerar NA provisório, sujeito à verificação do histórico e de eventuais passivos. As regras são filtros linguísticos em português e podem errar. Nenhuma saída altera escores automaticamente. Os cinco casos usados no ajuste não são amostra independente de validação.
+
+### Citações numeradas e falhas técnicas
+
+O piloto apresenta frases P1, P2 etc. do critério principal e X1, X2 etc. do apoio. O modelo escolhe listas de IDs, e o programa recompõe as frases originais na ordem da fonte. selected_ids guarda a saída estruturada. Uma citação localizada não comprova a interpretação. As páginas são as dos marcadores, e o texto pode continuar em outra página.
+
+Se control for erro_tecnico, model_status fica vazio e status fica U por segurança. Não conte essa linha como abstenção do modelo. Use --pilot 0 antes de rodar novamente para reclassificar erros antigos em pilot_audit.csv sem chamar o modelo. O pedido atualizado invalida o cache antigo. Antes de substituir um CSV com conteúdo diferente, o piloto guarda o anterior em model_cache/previous_<hash>.csv.

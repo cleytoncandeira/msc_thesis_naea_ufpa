@@ -53,7 +53,13 @@ class Pilot(unittest.TestCase):
             def fake(path, payload=None):
                 if path == "tags":
                     return dict(models=[dict(name="qwen3:8b", digest="simulado")])
-                return dict(message=dict(content=json.dumps(self.response)))
+                return dict(
+                    message=dict(
+                        content=json.dumps(
+                            dict(self.response, principal=["P1"], cruzada=[])
+                        )
+                    )
+                )
 
             with patch.object(lm, "api", side_effect=fake) as m:
                 lm.run(root, 0)
@@ -119,3 +125,38 @@ class Pilot(unittest.TestCase):
         self.assertEqual(
             self.screen("5.2.2", "Nada foi informado sobre o plano.", "NC"), "U"
         )
+
+    def test_numbered(self):
+        p = next(lm.packets([self.row]))
+        p["direct"] = "Primeira evidência. Segunda frase. Terceira evidência."
+        data, _ = lm.request_packet(p)
+        r = dict(self.response, principal=["P1", "P3"], cruzada=[])
+        self.assertEqual(
+            lm.decode(p, data, r)["principal"],
+            "Primeira evidência.\nTerceira evidência.",
+        )
+        for ids in [["P4"], ["X1"], ["P1", "P1"], [], "P1"]:
+            with self.assertRaises(ValueError):
+                lm.decode(p, data, dict(r, principal=ids))
+
+    def test_failure_is_not_vote(self):
+        self.assertEqual(lm.failure("Citação não localizada")["model_status"], "")
+        self.assertEqual(lm.failure("erro")["control"], "erro_tecnico")
+
+    def test_second_block(self):
+        self.assertEqual(
+            self.screen(
+                "5.2.2",
+                "Não há áreas ciliares de onde a vegetação natural tenha sido removida.",
+                "NA",
+            ),
+            "NA",
+        )
+
+    def test_contradiction(self):
+        t = "NC registrada para 4.5.1."
+        r = lm.guard(
+            dict(indicator="4.5.1", direct=t),
+            dict(status="NC", principal=t, justificativa="Não configura infração."),
+        )
+        self.assertEqual(r["status"], "U")
