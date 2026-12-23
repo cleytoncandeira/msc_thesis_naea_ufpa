@@ -3,7 +3,7 @@
 import json
 import re
 import zipfile
-from collections import Counter
+from collections import Counter, defaultdict
 
 from .domain import codes, norm
 from .storage import read, write
@@ -31,17 +31,73 @@ def reason(method, layout, has_table):
     return "sem_correspondencia" if has_table else "sem_tabela_detectada"
 
 
-def suggestion(ctx):
+def templates(contexts):
+    # Exact title learned from at least two distinct PDFs with a recognized response.
+    support = defaultdict(set)
+    for (block, c), ctx in contexts.items():
+        lines = ctx["raw_context"].splitlines()
+        if ctx["layout"] != "heading" or not ctx["evidence_candidate"]:
+            continue
+        for i in range(1, min(5, len(lines))):
+            if " ".join(lines[i:]) == ctx["evidence_candidate"]:
+                title = norm(" ".join(lines[:i]))
+                if len(title) >= 45 and title.endswith("."):
+                    support[c, title].add(block.split("#")[0])
+                break
+    return support
+
+
+def recover(ctx, support):
     if ctx["layout"] != "heading" or ctx["boundary"] == "page_limit":
-        return ""
-    lines = ctx["raw_context"].splitlines()[1:]
-    for i, line in enumerate(lines):
+        return "", ""
+    lines = ctx["raw_context"].splitlines()
+    matches = {}
+    for i, line in enumerate(lines[1:], 1):
         if re.match(
-            r"^(?:cumplimiento[: ]+se verific|de acordo com (?:a )?entrevista|atraves de entrevista|verificado (?:atraves|por meio)|se verific|evidenciad|constatou-se|verificou-se)",
+            r"^(?:cumplimiento(?:[: ]+|$)|de acordo com (?:a )?entrevista|atraves de entrevista|verificado (?:atraves|por meio)|se verific|evidenciad|constatou-se|verificou-se)",
             norm(line),
         ):
-            return " ".join(lines[i:])
-    return ""
+            matches[i] = "abertura"
+        if i <= 4:
+            title = norm(" ".join(lines[:i]))
+            donors = support.get((ctx.get("criterion_id"), title), set()) - {
+                ctx.get("block_id", "").split("#")[0]
+            }
+            if len(donors) >= 2:
+                matches.setdefault(i, "titulo_repetido")
+    if not matches:
+        return "", ""
+    start = min(matches)
+    body = [
+        line
+        for line in lines[start:]
+        if not re.match(
+            r"^(?:relatorio resumo publico$|gc form it |auditoria rtrs +aprovado em)",
+            norm(line),
+        )
+    ]
+    for j, line in enumerate(body):
+        if re.match(
+            r"^(?:criterio \d|principio \d|anexo\b|emitio reviso|form (?:reg|it)|pagina \d|pag\. \d)",
+            norm(line),
+        ):
+            body = body[:j]
+            break
+    value = " ".join(body)
+    if len(value) < 25 or not re.search("[a-z]", norm(value)):
+        return "", ""
+    return matches[start], value
+
+
+def scope(cover, checklist):
+    text = norm(cover)
+    corn = "milho responsavel" in text
+    soy = "soja responsavel" in text
+    if corn and not soy:
+        return "milho"
+    if soy and not corn and checklist:
+        return "soja_remete_a_checklists"
+    return "revisar"
 
 
 def main(root):
@@ -57,9 +113,16 @@ def main(root):
     ):
         raise ValueError("Divergência entre blocos, contextos e evidências")
     pages = {}
+    covers = {}
+    checklist = {}
     with (root / "pages.jsonl").open(encoding="utf-8-sig") as f:
         for p in map(json.loads, f):
             k = p["document_id"], p["page_number"]
+            if k[0] not in covered:
+                if k[1] == 1:
+                    covers[k[0]] = p["text"]
+                if "checklists das fazendas auditadas contemplam" in norm(p["text"]):
+                    checklist.setdefault(k[0], k[1])
             if k in pages:
                 raise ValueError("Página duplicada")
             pages[k] = p.get("extraction_method", "unknown")
@@ -70,12 +133,35 @@ def main(root):
     documents = {d for d, n in pages}
     if covered - documents:
         raise ValueError("Bloco sem documento")
+    names = {x["document_id"]: x["pdf"] for x in read(root / "audit_blocks/review.csv")}
+    registers = Counter(
+        x["register_id"].split(":")[1]
+        for x in read(root / "audit_registers/register_rows.csv")
+    )
+    outside = [
+        dict(
+            document_id=d,
+            pdf=names.get(d, ""),
+            scope=scope(covers.get(d, ""), d in checklist),
+            checklist_page=checklist.get(d, ""),
+            register_rows=registers[d.split(":")[-1]],
+            cover=covers.get(d, ""),
+        )
+        for d in sorted(documents - covered)
+    ]
+    write(
+        root / "without_block.csv",
+        outside,
+        "document_id pdf scope checklist_page register_rows cover".split(),
+    )
+    support = templates(contexts)
     gaps = []
     for k, r in evidence.items():
         if r["candidate"].strip():
             continue
         ctx = contexts[k]
         pk = r["block_id"].split("#")[0], int(r["marker_page"])
+        rule, value = recover(ctx, support)
         gaps.append(
             dict(
                 pdf=r["pdf"],
@@ -88,14 +174,15 @@ def main(root):
                 tables=tables[pk],
                 reason=reason(r["method"], ctx["layout"], tables[pk]),
                 boundary=ctx["boundary"],
-                suggestion_unvalidated=suggestion(ctx),
+                rule=rule,
+                suggestion_unvalidated=value,
                 raw_context=ctx["raw_context"],
             )
         )
     write(
         root / "gaps.csv",
         gaps,
-        "pdf block_id criterion_id page line reading layout tables reason boundary suggestion_unvalidated raw_context".split(),
+        "pdf block_id criterion_id page line reading layout tables reason boundary rule suggestion_unvalidated raw_context".split(),
     )
     stats = dict(
         documents=len(documents),
@@ -106,6 +193,7 @@ def main(root):
         gaps=len(gaps),
         affected_documents=len({x["block_id"].split("#")[0] for x in gaps}),
         suggestions=sum(bool(x["suggestion_unvalidated"]) for x in gaps),
+        by_rule=Counter(x["rule"] or "pendente" for x in gaps),
         by_reason=Counter(x["reason"] for x in gaps),
         by_reading=Counter(x["reading"] for x in gaps),
     )

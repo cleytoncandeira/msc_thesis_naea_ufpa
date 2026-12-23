@@ -275,6 +275,7 @@ def build(root, stamp):
                  m.register_id,m."check" AS link_check,r.description,r.action_or_evidence
                  FROM candidates c LEFT JOIN matches m USING(candidate_id) LEFT JOIN registers r USING(register_id)""")
         company_data = companies.build(db, root)
+        companies.registry(db, root)
         company_data["versions"] = score_audit.build(db, root)
         company_data["screen"] = db.sql(
             "select block_id,indicator,criterion_id,marker_page,candidate_mentions,finding_mentions from indicator_screen where candidate_mentions>0 order by block_id,indicator"

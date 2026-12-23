@@ -96,3 +96,11 @@ quality exige exatamente uma linha de contexto e de evidência para cada combina
 - sem_tabela_detectada e sem_correspondencia distinguem a falta de geometria detectada de uma tabela sem célula associada.
 - sem_letras inclui valores numéricos. multiplas_celulas indica mais de uma opção.
 - suggestion_unvalidated sugere um início de resposta para conferência. O texto não alimenta o escore ou a classificação de NC.
+
+## Recuperação e cadastro exploratório
+
+Em gaps.csv, abertura busca o início de uma resposta em português ou espanhol. titulo_repetido exige o mesmo título normalizado para o mesmo critério em pelo menos dois outros PDFs com resposta previamente isolada. Somente blocos com limite de seção ou próximo marcador participam. Não há substituição do texto original. A tabela gap_review preserva os contextos no DuckDB. without_block.csv registra o escopo sugerido pela capa, menção a checklists e linhas do registro de NC, sem inventar posições de avaliação.
+
+registry.csv tem uma linha por bloco. O código padronizado preserva os sufixos e zeros e uniformiza separadores. conflito significa mais de uma chave de nome para um código. Isso pode refletir grupos ou unidades distintas. suggested_key sugere um vínculo para blocos sem nome quando existe uma única chave observada para o código. Não há fusão automática.
+
+company_coverage.csv agrega por grafia normalizada, incluindo uma linha residual sem nome. coverage_pct mede textos candidatos sobre posições. potential_pct inclui sugestões ainda não validadas. pending conta posições sem nenhum desses textos. mentions pode contar múltiplas referências ao mesmo evento. PDFs podem contribuir para vários nomes. Não some contagens distintas entre grupos. Importe códigos e critérios como texto.
