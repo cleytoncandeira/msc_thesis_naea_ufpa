@@ -1,0 +1,58 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Observatório RTRS · Não conformidades</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7f2;color:#183731;font:15px/1.45 system-ui}header{background:#103e36;color:white}main,.wrap{max-width:1340px;margin:auto;padding:24px 4%}header small,h2{font:bold 12px system-ui;letter-spacing:1.4px;text-transform:uppercase}header small{color:#b8dcbb}h1{font:normal clamp(30px,4vw,46px) Georgia;margin:10px 0 4px}p{margin:6px 0 12px}header p{color:#d2e3dc}button,input,select{font:inherit;color:inherit;border:1px solid #becbc4;background:white;padding:9px;border-radius:4px;min-width:0}button{cursor:pointer}button:hover,tr:hover{background:#e0eee4}label{font-size:13px;font-weight:600}select,input{display:block;width:100%;font-weight:400;font-size:14px;margin-top:4px}#filters{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}label{min-width:0}.wide{grid-column:span 2}.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.numbers,.charts{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;border-top:1px solid #a7bcb4;margin-top:22px;padding:16px 0}.numbers strong{display:block;font:36px Georgia}.charts{grid-template-columns:1fr 1fr;margin-top:4px;gap:5%}h2{margin:10px 0 16px}.bar{display:grid;grid-template-columns:110px 1fr 52px;align-items:center;text-align:left;width:100%;border:none;background:none;font-size:13px;padding:4px 0}.bar i{height:12px;background:#247965}.bar b{text-align:right}.note,small{color:#526b63;font-size:13px}.note{border-left:3px solid #b57630;padding:6px 12px;margin:8px 0 20px}table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}td,th{padding:10px;border-bottom:1px solid #d1dcd5;vertical-align:top}th{background:#e6ede6}td button{padding:4px 8px}dialog{width:min(730px,94%);border:0;padding:28px;color:inherit;max-height:88vh;overflow-wrap:anywhere}dialog::backdrop{background:#0d2b27a8}dialog p{white-space:pre-line}article{border-top:1px solid #bccbc5;padding-top:14px;margin-top:14px}.primary{background:#145c4e;color:white}.primary:hover{background:#25705d}#pages{margin:18px 0}button:disabled{opacity:.4} @media(max-width:800px){#filters,.numbers{grid-template-columns:repeat(2,1fr)}.charts{display:block}.charts h2{margin-top:25px}.numbers strong{font-size:30px}}
+</style>
+<header><div class="wrap"><small>Observatório RTRS　 /　 Base documental</small><h1>Não conformidades</h1><p>Explore registros de auditoria e confira as evidências por relatório e página.</p></div></header>
+<main><div id="filters"></div><div class="numbers" id="stats"></div>
+<div class="note">Cada grupo reúne uma ou mais linhas de tabela. Os vínculos são provisórios. A frequência depende da cobertura dos relatórios e não mede a taxa de descumprimento. Ação relatada não comprova encerramento.</div>
+<div class="charts"><section><h2>Ano atribuído à auditoria</h2><div id="years"></div></section><section><h2>Gravidade registrada</h2><div id="severity"></div><h2>Identificação</h2><div id="resolution"></div></section></div>
+<div class="line"><h2 id="total"></h2><button class="primary" id="download">Exportar seleção · CSV</button></div>
+<div style="overflow:auto"><table><thead><tr><th>Organização candidata</th><th>Ano</th><th>Indicadores</th><th>Gravidade</th><th>Constatação</th><th>Fontes</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="pages" class="line"><button id="prev">← Anterior</button><span id="pos"></span><button id="next">Próxima →</button></div><small>Dados locais · Apenas registros de tabelas. Um grupo com vários indicadores é contado uma vez. O princípio corresponde ao primeiro número do código dentro do escopo selecionado. A série por ano usa a data do bloco associado.</small></main>
+<dialog id="detail"><form method="dialog"><button style="float:right">Fechar ×</button></form><div id="info"></div></dialog>
+<script>
+const data=__EVENTS__, $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('pt-BR'),clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' '),el=(p,t,s,c)=>{let a=document.createElement(t);if(s!=null)a.textContent=s;if(c)a.className=c;p.append(a);return a}
+const labels={production:'Produção',group:'Grupo',custody:'Custódia',unknown:'Indefinido',menor:'Menor',maior:'Maior','maior menor':'Mista',incomplete:'Incompleta',single_source:'Fonte única',duplicate_candidate:'Possível cópia',same_document_review:'Revisar PDF'}
+const fields={org:'Organização candidata',year:'Ano',scope:'Escopo',principle:'Princípio',code:'Indicador',level:'Gravidade',state:'Identificação',alias:'Nomes divergentes'}
+let page=0,current=[],size=20
+for(let x of data){
+let codes=x.indicators.split(/\s+/).filter(Boolean)
+x.f={org:[x.company_id?x.organization_hint:'Sem vínculo'],year:[x.year_hint||'Sem ano'],scope:[labels[x.scope_hint]||'Indefinido'],principle:codes.map(c=>c.split('.')[0]),code:codes,level:[labels[x.levels]||'Indefinida'],state:[labels[x.resolution]],alias:[x.alternative_names==='True'?'Sim':'Não']}
+x.search=clean(Object.values(x).join(' '))
+}
+for(let [k,title] of Object.entries(fields)){
+let l=el($('filters'),'label',title,k==='org'?'wide':''),s=el(l,'select');s.id=k;s.add(new Option('Todos',''));for(let v of [...new Set(data.flatMap(x=>x.f[k]))].sort((a,b)=>a.localeCompare(b,'pt',{numeric:true})))s.add(new Option(v,v));s.onchange=filter
+}
+let q=el(el($('filters'),'label','Busca por fazenda, texto, certificado ou PDF','wide'),'input');q.placeholder='Ex. São Miguel';q.oninput=filter
+let reset=el($('filters'),'button','Limpar filtros');reset.style.alignSelf='end';reset.onclick=()=>{Object.keys(fields).forEach(k=>$(k).value='');q.value='';filter()}
+function filter(){
+page=0;let term=clean(q.value.trim())
+current=data.filter(x=>x.search.includes(term)&&Object.keys(fields).every(k=>!$(k).value||x.f[k].includes($(k).value))&&(!$('principle').value||!$('code').value||$('code').value.split('.')[0]===$('principle').value))
+$('stats').replaceChildren()
+for(let [s,n] of [['Grupos candidatos',current.length],['Linhas de origem',current.reduce((a,x)=>a+x.refs.length,0)],['PDFs com registros',new Set(current.flatMap(x=>x.refs.map(r=>r[0]))).size],['Identificação incompleta',current.filter(x=>x.resolution==='incomplete').length]]){
+let d=el($('stats'),'div');el(d,'strong',fmt(n));el(d,'span',s)}
+for(let [id,k] of [['years','year'],['severity','level'],['resolution','state']]){
+let root=$(id);root.replaceChildren();let counts={};for(let x of current){let v=x.f[k][0];counts[v]=(counts[v]||0)+1}
+for(let [v,n] of Object.entries(counts).sort((a,b)=>k==='year'?a[0].localeCompare(b[0]):b[1]-a[1])){
+let b=el(root,'button',null,'bar');el(b,'span',v);let i=el(b,'i');i.style.width=100*n/Math.max(...Object.values(counts))+'%';if(v==='Maior'||v==='Incompleta')i.style.background='#b16a32';el(b,'b',fmt(n));b.onclick=()=>{$(k).value=$(k).value===v?'':v;filter()}}
+}
+draw()}
+function draw(){
+$('rows').replaceChildren();$('total').textContent=fmt(current.length)+' grupos na seleção'
+for(let x of current.slice(page*size,(page+1)*size)){
+let tr=el($('rows'),'tr');let td=el(tr,'td',x.f.org[0]);el(td,'br');el(td,'small',x.f.state[0]);for(let s of [x.f.year[0],x.indicators,x.f.level[0],x.finding.slice(0,115)+(x.finding.length>115?'…':'')])el(tr,'td',s)
+el(el(tr,'td'),'button',x.refs.length+' ↗').onclick=()=>openDetail(x)}
+$('pos').textContent=current.length?'Página '+(page+1)+' de '+Math.ceil(current.length/size):'Nenhum resultado. Ajuste os filtros.';$('prev').disabled=!page;$('next').disabled=(page+1)*size>=current.length}
+$('prev').onclick=()=>{page--;draw()};$('next').onclick=()=>{page++;draw()}
+function openDetail(x){
+let d=$('info');d.replaceChildren();el(d,'h2','Grupo candidato · '+x.indicators);el(d,'h3',x.organization_hint||'Organização não identificada')
+el(d,'p',[x.farm_hint,x.date_hint,x.certificate_hint,x.f.scope[0],x.f.level[0]].filter(Boolean).join(' · '))
+el(d,'p',x.f.state[0]+' · Encerramento e reincidência sem confirmação.'+(x.f.alias[0]==='Sim'?' Há outros nomes associados ao mesmo contexto.':''),'note')
+if(x.context_id){let related=data.filter(y=>y.context_id===x.context_id&&x!==y);if(related.length)el(d,'p','Contexto semelhante em outros grupos · '+related.flatMap(y=>y.refs.map(r=>r[0]+' p. '+r[1])).join(', '))}
+for(let [pdf,p,id,f,a,review,block] of x.refs){let t=el(d,'article');el(t,'b',pdf+' · página '+p);el(t,'p',f);el(t,'b','Ação ou evidência registrada');el(t,'p',a||'Sem registro');el(t,'small','Origem '+id+' · Bloco '+(block||'ausente')+' · Identidade '+(review||'sem vínculo'))}
+$('detail').showModal();$('detail').scrollTop=0}
+$('download').onclick=()=>{let keys=Object.keys(data[0]||{}).filter(k=>!['refs','f','search'].includes(k)),esc=v=>'"'+String(v).replace(/^(\s*[=+@-])/,"'$1").replaceAll('"','""')+'"'
+let rows=[keys.concat('pdf_pages'),...current.map(x=>keys.map(k=>x[k]).concat(x.refs.map(r=>r[0]+' p. '+r[1]).join(' | ')))]
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(esc).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='Selecao_NC.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+filter()
+</script></html>

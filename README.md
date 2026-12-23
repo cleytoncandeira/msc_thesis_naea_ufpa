@@ -234,3 +234,7 @@ A mesma etapa gera quatro tabelas adicionais em nc_history. As chaves são hipó
 - organization_year.csv conserva o conjunto de indicadores sem explodir registros com vários códigos. Exige ano candidato, organização e escopo conhecidos. first_observed_year e last_observed_year delimitam anos observados na série, não datas de abertura e encerramento. observed_years maior que um aponta repetição temática. Uma nova infração após encerramento comprovado exige evidências adicionais.
 
 Comparação com os mesmos dados de referência: as 1.614 linhas ficaram em 1.409 grupos candidatos, 139 com múltiplas fontes, 289 com uma fonte e 981 incompletos. As 1.614 chaves de origem foram preservadas. Há 30 nomes normalizados, 149 chaves de unidade e 67 de auditoria. O painel anual contém 476 combinações com ano e representa 1.284 linhas. As demais ficam fora desse painel. Não usar essas quantidades como taxas de descumprimento ou ranking. A etapa não modifica escores.
+
+### Painel local de não conformidades
+
+A etapa 11 e `python pipeline.py --nc-history` geram nc_history/Observatorio_NC_RTRS.html. Abra o arquivo diretamente no navegador. Ele contém os textos e metadados locais. Filtros, busca e exportação funcionam sem servidor. Clique no número de fontes para ver as páginas, transcrições e ações relatadas. O CSV exportado traz uma linha por grupo selecionado. A busca considera todos os campos do grupo, inclusive os documentos de origem. Os gráficos mostram contagens de grupos e não taxas. O painel não abre os PDFs originais.

@@ -90,3 +90,37 @@ class HistoryTest(unittest.TestCase):
             save("audit_registers/register_rows", regs)
             with self.assertRaises(ValueError):
                 build(root)
+
+    def test_dashboard_escapes_document_text(self):
+        from rtrs_pipeline.nc_dashboard import render
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write(
+                root / "events.csv",
+                [{"event_id": "a", "source_count": "1", "finding": "</script>"}],
+                ["event_id", "source_count", "finding"],
+            )
+            write(
+                root / "event_sources.csv",
+                [{"event_id": "a", "source_id": "b"}],
+                ["event_id", "source_id"],
+            )
+            write(
+                root / "sources.csv",
+                [{"source": "table", "source_id": "b"}],
+                [
+                    "source",
+                    "source_id",
+                    "pdf",
+                    "page",
+                    "finding",
+                    "action_or_evidence",
+                    "identity_review",
+                    "block_hint",
+                ],
+            )
+            render(root)
+            html = (root / "Observatorio_NC_RTRS.html").read_text(encoding="utf8")
+            self.assertIn(r"\u003c/script>", html)
+            self.assertNotIn("__EVENTS__", html)

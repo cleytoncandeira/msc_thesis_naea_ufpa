@@ -3,7 +3,7 @@
 import hashlib
 from collections import Counter, defaultdict
 
-from . import event_identity
+from . import event_identity, nc_dashboard
 from .audit_registers import link_check
 from .domain import norm
 from .pilot_review import mentions
@@ -264,4 +264,5 @@ def build(root):
         ],
     )
     event_identity.export(out,rows)
+    nc_dashboard.render(out)
     return out
