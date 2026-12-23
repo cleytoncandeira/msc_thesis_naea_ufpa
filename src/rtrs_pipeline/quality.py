@@ -6,6 +6,7 @@ import zipfile
 from collections import Counter, defaultdict
 
 from .domain import codes, norm
+from .spatial import spatial
 from .storage import read, write
 
 
@@ -127,8 +128,15 @@ def main(root):
                 raise ValueError("Página duplicada")
             pages[k] = p.get("extraction_method", "unknown")
     with zipfile.ZipFile(root / "rtrs_tables.zip") as z, z.open("tables.jsonl") as f:
-        tables = {
-            (p["document_id"], p["page"]): len(p["tables"]) for p in map(json.loads, f)
+        needed = {
+            (r["block_id"].split("#")[0], int(r["marker_page"]))
+            for r in evidence.values()
+            if not r["candidate"].strip()
+        }
+        geometry = {
+            (p["document_id"], p["page"]): p
+            for p in map(json.loads, f)
+            if (p["document_id"], p["page"]) in needed
         }
     documents = {d for d, n in pages}
     if covered - documents:
@@ -162,6 +170,9 @@ def main(root):
         ctx = contexts[k]
         pk = r["block_id"].split("#")[0], int(r["marker_page"])
         rule, value = recover(ctx, support)
+        box = []
+        if not value and r["method"] == "missing":
+            rule, value, box = spatial(ctx, geometry[pk])
         gaps.append(
             dict(
                 pdf=r["pdf"],
@@ -171,10 +182,11 @@ def main(root):
                 line=r["marker_line"],
                 reading=pages[pk],
                 layout=ctx["layout"],
-                tables=tables[pk],
-                reason=reason(r["method"], ctx["layout"], tables[pk]),
+                tables=len(geometry[pk]["tables"]),
+                reason=reason(r["method"], ctx["layout"], len(geometry[pk]["tables"])),
                 boundary=ctx["boundary"],
                 rule=rule,
+                bbox=json.dumps(box),
                 suggestion_unvalidated=value,
                 raw_context=ctx["raw_context"],
             )
@@ -182,7 +194,7 @@ def main(root):
     write(
         root / "gaps.csv",
         gaps,
-        "pdf block_id criterion_id page line reading layout tables reason boundary rule suggestion_unvalidated raw_context".split(),
+        "pdf block_id criterion_id page line reading layout tables reason boundary rule bbox suggestion_unvalidated raw_context".split(),
     )
     stats = dict(
         documents=len(documents),

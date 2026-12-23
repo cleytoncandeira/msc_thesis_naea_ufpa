@@ -104,3 +104,22 @@ Em gaps.csv, abertura busca o início de uma resposta em português ou espanhol.
 registry.csv tem uma linha por bloco. O código padronizado preserva os sufixos e zeros e uniformiza separadores. conflito significa mais de uma chave de nome para um código. Isso pode refletir grupos ou unidades distintas. suggested_key sugere um vínculo para blocos sem nome quando existe uma única chave observada para o código. Não há fusão automática.
 
 company_coverage.csv agrega por grafia normalizada, incluindo uma linha residual sem nome. coverage_pct mede textos candidatos sobre posições. potential_pct inclui sugestões ainda não validadas. pending conta posições sem nenhum desses textos. mentions pode contar múltiplas referências ao mesmo evento. PDFs podem contribuir para vários nomes. Não some contagens distintas entre grupos. Importe códigos e critérios como texto.
+
+## Análise por organização e escores
+
+O mesmo pipeline gera os novos CSVs na pasta indicada por LATEST e tabelas no DuckDB. O painel HTML mantém a triagem anterior. Use Python 3.12 e os comandos da primeira seção.
+
+1. spatial verifica posição das palavras, alinhamento, ordem e coincidência com o texto, ou uma célula única contendo código e resposta de auditoria. Em gaps.csv, bbox usa pontos PDF na página indicada. A sugestão pode ser parcial na quebra de página. A coluna origin de assessment.csv separa candidatos originais e sugestões.
+2. profiles.csv marca possíveis formulários vazios por nome igual a zero, data ausente e zero textos candidatos. Eles permanecem no inventário. role_hint usa palavras no nome e não confirma a função jurídica. identity_pairs.csv compara grafias no mesmo certificado por inclusão e similaridade de caracteres de pelo menos 94% para chaves com nove ou mais caracteres. Nenhuma fusão automática.
+3. norm_scope.csv e version_matrix.csv isolam versões e registram a origem da pista. O catálogo brasileiro 4.0 é apenas referência para os blocos com pista exclusiva 4.0. Versões antigas ficam separadas até comprovar equivalências. Não se presume jurisdição pela língua. Códigos iguais de versões diferentes não são tratados como requisitos equivalentes.
+4. assessment.csv contém a classificação por regras e o texto. organization_screen.csv agrega por grafia e pista de versão sem os possíveis formulários vazios. Chave vazia é o resíduo sem identificação. flagged_positions conta posições originais com linguagem de constatação, pendência explícita ou redação negativa. Pode haver repetições. Não é incidência de infrações. Sinais mistos ficam separados.
+
+### Decisões verificadas
+
+Copie decision_template.csv para fora de outputs uma vez. Trabalhe em UTF-8 com vírgula e códigos como texto. Não altere block_id e indicator. Consulte review_indicators.csv e a fonte original. Preencha decision com C para cumprimento, NC para descumprimento, NA para inaplicável ou U para indeterminado. Informe reviewer, source com página e justificativa, entity_id estável da unidade identificada e norm_confirmed igual a BR_SOJA_4.0 somente após conferir a norma e o escopo. Linhas totalmente em branco depois das chaves ficam pendentes.
+
+```powershell
+& .\.venv\Scripts\python.exe .\pipeline.py --decisions .\data\history\decisoes.csv --no-browser
+```
+
+A execução inclui o hash das decisões no manifesto. Duas decisões para a mesma chave, códigos fora do catálogo ou entidades conflitantes no bloco impedem publicação. Em block_scores.csv, U e ausências bloqueiam a nota. Se houver 108 decisões conclusivas e ao menos um item aplicável, balance = C menos NC e compliance_pct = 100 × C / (C + NC). entity_scores.csv soma somente blocos completos, com peso igual por indicador aplicável. Verifique duplicações de auditorias antes de interpretar a série. Esta escala experimental não reproduz os 135 pontos da dissertação.

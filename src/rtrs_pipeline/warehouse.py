@@ -5,7 +5,7 @@ from pathlib import Path
 
 import duckdb
 
-from . import companies, score_audit
+from . import analysis, companies, score_audit
 
 TABLES = {
     "blocks": "blocks/blocks",
@@ -277,6 +277,7 @@ def build(root, stamp):
         company_data = companies.build(db, root)
         companies.registry(db, root)
         company_data["versions"] = score_audit.build(db, root)
+        analysis.build(db, root)
         company_data["screen"] = db.sql(
             "select block_id,indicator,criterion_id,marker_page,candidate_mentions,finding_mentions from indicator_screen where candidate_mentions>0 order by block_id,indicator"
         ).fetchall()
