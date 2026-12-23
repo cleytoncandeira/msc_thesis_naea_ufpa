@@ -74,3 +74,15 @@ A seção Empresas permite explorar duas populações separadas. No acervo atual
 O escore da dissertação (pp. 24–25) agrega respostas por exigência demonstrada (+1) ou não demonstrada (−1). A tabela histórica vem de data/processed_data/brazil_rtrs_sentiment_analysis.csv no commit 934b2da80e541ba7e265573e0333c5b1b18bbc2d. A soma dos 28 campos daquele CSV diverge do escore arquivado pela contribuição do critério 1.1. Os resultados não reproduzem a distribuição publicada. A média por organização dá peso igual a cada linha do arquivo, sem ponderação por área. Não há imputação nem união automática com nomes do acervo atual.
 
 O código lê o arquivo histórico diretamente do histórico Git, sem trocar de ramo. Em clone raso use git fetch origin arquivo-pre-plataforma e execute de novo. Se o histórico estiver indisponível, o painel atual funciona e a série antiga fica vazia. Tabelas exportadas ao lado do banco e em DuckDB: company_stats, company_criteria, org_map, historical_rows e historical_companies.
+
+## Triagem de indicadores e reconstrução histórica
+
+A versão brasileira V4.0 foi usada como referência de comparação para 108 códigos de três níveis nos 28 critérios de produção. A unidade é o código, sem contar alíneas como pontos independentes. O teto de 135 pontos descrito na dissertação não foi reconciliado com essa unidade. Ver [interpretação brasileira V4.0, páginas 6 a 48](https://responsiblesoy.org/wp-content/uploads/2024/01/Interpretacao-Nacional-Brasileira-RTRS-Standard-Responsible-Soy-production-V4.0-22-2.pdf).
+
+- indicator_catalog compara os códigos da referência com a coluna Describe do prompt legado. A ausência da numeração não prova ausência do conteúdo.
+- block_version busca citações explícitas de versão da soja entre o fim do bloco anterior e a página inicial do bloco atual. Uma única versão citada é uma hipótese. Isso não resolve o país, a aplicabilidade nem a abrangência de cada exigência.
+- indicator_screen aplica o catálogo apenas aos blocos com referência exclusiva a 4.0 nessa janela. Exige código citado no critério correspondente e exclui referências explicitamente sinalizadas como padrão grupal. Não há inferência de cumprimento por falta de texto nem atribuição de infração à empresa inteira.
+- score_readiness mostra quantos códigos têm menção, linguagem de constatação e falta de texto no critério. Nenhuma dessas contagens é um escore de cumprimento.
+- historical_votes e historical_balance auditam os pares explícitos de código e yes/no nas respostas arquivadas. Uma única resposta reconhecida vale +1 ou −1 só para o saldo parcial do modelo antigo. Conflitos e ausências ficam nulos. O saldo completo requer resposta única em todos os 108 códigos. O arquivo original reinicia o índice após 64 linhas. Não há vínculo empresarial inferido pela posição.
+
+Fontes históricas adicionais no mesmo commit do CSV empresarial: prompt_eng_rtrs.csv e llama2_result.csv. Os três arquivos podem ser recuperados pelo histórico local do Git. São conferidos pelo identificador de conteúdo. Se não estiverem disponíveis, a parte histórica correspondente fica sem dados.

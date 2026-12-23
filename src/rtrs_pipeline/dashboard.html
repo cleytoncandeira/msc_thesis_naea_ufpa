@@ -354,6 +354,50 @@
         brutas dependem da cobertura e podem incluir repetições.</small
       >
     </section>
+    <section style="margin: 20px 0 32px">
+      <div class="row">
+        <h2>Triagem por indicador · soja V4.0</h2>
+        <small id="scoreTotal"></small>
+      </div>
+      <p style="margin: 8px 0">
+        Abra um bloco para conferir as citações e o texto original. A referência
+        brasileira tem 108 códigos de três níveis. Cada código conta uma vez por
+        bloco. Sem confirmação documental, o escore fica em aberto.
+      </p>
+      <div class="tools">
+        <select id="version" aria-label="Versão detectada">
+          <option value="4.0">Referência V4.0</option>
+          <option value="other">Outras versões</option>
+          <option value="mixed">Versões misturadas</option>
+          <option value="unknown">Versão indeterminada</option></select
+        ><input
+          id="findBlock"
+          type="search"
+          placeholder="Buscar organização ou PDF"
+          aria-label="Filtrar triagem"
+        />
+      </div>
+      <div class="scroll" style="max-height: 285px">
+        <table>
+          <thead style="position: sticky; top: 0">
+            <tr>
+              <th>Organização candidata</th>
+              <th>PDF · bloco</th>
+              <th>Versão</th>
+              <th>Códigos com menção</th>
+              <th>Com linguagem de constatação</th>
+              <th>Sem texto do critério</th>
+            </tr>
+          </thead>
+          <tbody id="screenRows"></tbody>
+        </table>
+      </div>
+      <small
+        >O filtro usa a versão citada antes do bloco. Traços indicam que a
+        referência V4.0 não foi aplicada. Zero menções não comprova
+        cumprimento.</small
+      >
+    </section>
     <div class="grid">
       <section>
         <h2>Critérios com mais menções</h2>
@@ -919,6 +963,83 @@
       companies();
     };
     companies();
+
+    function drawScores() {
+      const selected = $("version").value,
+        q = fold($("findBlock").value);
+      const items = A.versions
+        .filter(
+          ([k, doc, v]) =>
+            (selected === "other"
+              ? !["mixed", "unknown", "4.0"].includes(v)
+              : v === selected) &&
+            fold(doc + " " + (M.get(k)[4] || "")).includes(q),
+        )
+        .sort((a, b) => b[4] - a[4]);
+      $("screenRows").replaceChildren();
+      $("scoreTotal").textContent =
+        items.length +
+        " blocos" +
+        (selected === "4.0"
+          ? " · " + items.reduce((s, v) => s + v[4], 0) + " pares com menção"
+          : "");
+      for (const [k, doc, version, total, flags, findings, missing] of items) {
+        const b = M.get(k);
+        const tr = el("tr", $("screenRows"), null, () => {
+          $("info").replaceChildren();
+          $("title").textContent = doc + " · bloco " + id(k);
+          el("h2", $("info"), b[4] || "Organização indeterminada");
+          el("p", $("info"), b[5] || "Data sem confirmação");
+          el("h2", $("info"), "Fonte da versão");
+          el(
+            "p",
+            $("info"),
+            new Map(A.version_lines).get(k) ||
+              "Sem identificação explícita na janela de busca.",
+          );
+          el("h2", $("info"), "Indicadores para conferência");
+          const alerts = A.screen.filter((x) => x[0] === k);
+          if (!alerts.length)
+            el(
+              "p",
+              $("info"),
+              total
+                ? "Nenhum código citado na triagem."
+                : "A tabela de códigos V4.0 não foi aplicada.",
+            );
+          for (const [key, ind, crit, pg, num] of alerts) {
+            el(
+              "button",
+              $("info"),
+              ind + " · pág. " + pg + " · " + num + " menção(ões)",
+              () => show(2, sources.get(key + "|" + crit)),
+            );
+          }
+          el(
+            "p",
+            $("info"),
+            "As menções podem envolver apenas parte das propriedades. Uma mesma ocorrência pode reaparecer em outros relatórios.",
+          );
+          el("button", $("info"), "Abrir bloco", () => show(1, b));
+          $("detail").showModal();
+          $("detail").scrollTop = 0;
+        });
+        tr.tabIndex = 0;
+        tr.onkeydown = (e) => {
+          if (e.key === "Enter") tr.click();
+        };
+        for (const v of [
+          b[4] || "Sem identificação",
+          file(doc) + " · " + id(k),
+          { mixed: "Mista", unknown: "Indeterminada" }[version] || version,
+          ...(total ? [flags, findings, missing] : ["—", "—", "—"]),
+        ])
+          el("td", tr, v);
+      }
+    }
+    $("version").onchange = drawScores;
+    $("findBlock").oninput = drawScores;
+    drawScores();
 
     go(2);
   </script>

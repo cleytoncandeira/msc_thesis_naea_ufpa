@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 import duckdb
-from . import companies
+from . import companies, score_audit
 
 TABLES = {
     "blocks": "blocks/blocks",
@@ -274,6 +274,13 @@ def build(root, stamp):
                  m.register_id,m."check" AS link_check,r.description,r.action_or_evidence
                  FROM candidates c LEFT JOIN matches m USING(candidate_id) LEFT JOIN registers r USING(register_id)""")
         company_data = companies.build(db, root)
+        company_data["versions"] = score_audit.build(db, root)
+        company_data["screen"] = db.sql(
+            "select block_id,indicator,criterion_id,marker_page,candidate_mentions,finding_mentions from indicator_screen where candidate_mentions>0 order by block_id,indicator"
+        ).fetchall()
+        company_data["version_lines"] = db.sql(
+            "select block_id,source_lines from block_version"
+        ).fetchall()
         counts = {
             name: db.execute(f"SELECT count(*) FROM {name}").fetchone()[0]
             for (name,) in db.execute("SHOW TABLES").fetchall()
