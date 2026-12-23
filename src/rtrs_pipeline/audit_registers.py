@@ -5,7 +5,10 @@ import re
 import zipfile
 from collections import Counter, defaultdict
 
-from .audit_events import code, digest, fold, level, read, write
+from .audit_context import code, digest
+from .audit_events import level
+from .domain import fold
+from .storage import read, write
 
 
 def parse(p):

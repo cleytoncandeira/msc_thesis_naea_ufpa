@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import duckdb
+
 from . import companies, score_audit
 
 TABLES = {

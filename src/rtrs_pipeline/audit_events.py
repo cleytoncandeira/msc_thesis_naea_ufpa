@@ -9,7 +9,8 @@ from pathlib import Path
 
 from .audit_context import code, digest
 from .audit_identity import date_check
-from .audit_signals import fold, read, write
+from .domain import fold
+from .storage import read, write
 
 header = re.compile(r"descricao da nc\s+acao corretiva")
 level = re.compile(r"\b(maior|menor|mayor|major|minor)\b")

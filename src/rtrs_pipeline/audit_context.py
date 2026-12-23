@@ -5,7 +5,9 @@ import json
 import re
 from collections import Counter, defaultdict
 
-from .audit_signals import NC, detect, fold, read, write
+from .audit_signals import NC, detect
+from .domain import fold
+from .storage import read, write
 
 code = re.compile(r"(?<![\d.])([1-5]\.\d{1,2}\.\d{1,2}(?:\.\d{1,2})?)(?!\d|\.\d)")
 end = re.compile(r"[!?]|\.(?=\s|$)")

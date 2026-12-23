@@ -6,7 +6,8 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .audit_blocks import codes, norm
+from .domain import codes, norm
+from .storage import read, write
 
 stop = re.compile(
     r"^(?:criterio\s*5\.12\b|5\.12\b|principio [1-5]:|principle [1-5]:|anexo\b|annex\b|(?:\d+\.)+\s*(?:requisitos|requerimientos|resultados|cadeia de custodia)|1\.1\s+identifica|criterio 1\.1\b|informacao correspondente ao criterio: 1\.1\b|\d+\.\s*(?:nao conformidades|conclusao))"
@@ -14,18 +15,6 @@ stop = re.compile(
 nc = re.compile(
     r"\b(?:nao[ -]conformidades?|no conformidad(?:es)?|non[ -]conformit(?:y|ies)|n/?cs?)\b"
 )
-
-
-def read(path):
-    with path.open(encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
-
-
-def write(path, rows, keys):
-    with path.open("w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=keys)
-        w.writeheader()
-        w.writerows(rows)
 
 
 def name_candidates(lines):

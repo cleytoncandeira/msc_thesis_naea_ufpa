@@ -1,9 +1,11 @@
 """Audit scoring inputs separately from confirmed compliance."""
 
+import csv
+import json
+import re
 from collections import defaultdict
-import csv, hashlib, io, json, re, subprocess
-from pathlib import Path
-from .audit_signals import fold
+
+from .domain import fold
 
 # Numeric indicator headings in Brazilian RTRS Soy 4.0, pages 6–48.
 URL = "https://responsiblesoy.org/wp-content/uploads/2024/01/Interpretacao-Nacional-Brasileira-RTRS-Standard-Responsible-Soy-production-V4.0-22-2.pdf"
@@ -20,25 +22,6 @@ IDS = [
     for c, total in enumerate(limits, 1)
     for n in range(1, total + 1)
 ]
-ARCHIVE = "934b2da80e541ba7e265573e0333c5b1b18bbc2d:data/processed_data/"
-
-
-def historical_file(name, sha):
-    repo = Path(__file__).resolve().parents[2]
-    path = repo / "data/history" / name
-    try:
-        raw = (
-            path.read_bytes()
-            if path.exists()
-            else subprocess.check_output(
-                ["git", "show", ARCHIVE + name], cwd=repo, stderr=subprocess.DEVNULL
-            )
-        )
-    except (FileNotFoundError, subprocess.CalledProcessError):
-        return []
-    if hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest() != sha:
-        raise ValueError(name)
-    return list(csv.DictReader(io.StringIO(raw.decode("utf8"))))
 
 
 def version_hits(text):
@@ -79,50 +62,13 @@ def versions(db, root):
     return rows
 
 
-pair = re.compile(r"""\[\s*['"](\d+\.\d+\.\d+)['"]\s*,\s*['"](yes|no)['"]\s*\]""", re.I)
-
-
-def vote(text, indicator):
-    # Require an exact, explicit pair after the evaluation input.
-    parts = text.split("Audit Evaluation Text:")
-    if len(parts) != 2:
-        return "unknown"
-    parts = parts[1].split(chr(96) * 3, 2)
-    if len(parts) != 3:
-        return "unknown"
-    votes = {v.lower() for i, v in pair.findall(parts[2]) if i == indicator}
-    return next(iter(votes)) if len(votes) == 1 else "conflict" if votes else "unknown"
-
-
 def build(db, root):
-    prompt = historical_file(
-        "prompt_eng_rtrs.csv", "c9ceab5bef5a5a82b18007b16d342540f17564e0"
-    )
-    legacy = historical_file(
-        "llama2_result.csv", "920ff329b6b2132b796bccc206419709aa8fc44a"
-    )
-    descriptions = {row["Criteria"].strip(): row["Describe"] for row in prompt}
     db.execute(
-        "create table indicator_catalog(indicator varchar primary key,criterion_id varchar,legacy_code_present boolean,reference_url varchar)"
+        "create table indicator_catalog(indicator varchar primary key,criterion_id varchar,reference_url varchar)"
     )
     db.executemany(
-        "insert into indicator_catalog values (?,?,?,?)",
-        [
-            (
-                i,
-                i.rsplit(".", 1)[0],
-                bool(
-                    re.search(
-                        r"(?<!\d)" + re.escape(i) + r"(?!\d)",
-                        descriptions[i.rsplit(".", 1)[0]],
-                    )
-                )
-                if prompt
-                else None,
-                URL,
-            )
-            for i in IDS
-        ],
+        "insert into indicator_catalog values (?,?,?)",
+        [(i, i.rsplit(".", 1)[0], URL) for i in IDS],
     )
     db.execute(
         "create table block_version(block_id varchar primary key,version_hint varchar,source_lines varchar)"
@@ -148,39 +94,11 @@ def build(db, root):
        count(*) filter(where s.status='missing_text') as missing_codes
        from blocks b join block_version v using(block_id) left join indicator_screen s using(block_id)
        group by all""")
-    db.execute(
-        "create table historical_votes(sequence_id integer,original_index varchar,indicator varchar,response varchar,points integer)"
-    )
-    if legacy:
-        # The historical index restarts halfway through. Never use it to join to enterprises.
-        save = root / "historical_votes.csv"
-        with save.open("w", newline="", encoding="utf8") as f:
-            w = csv.writer(f)
-            w.writerow(
-                ["sequence_id", "original_index", "indicator", "response", "points"]
-            )
-            for n, r in enumerate(legacy, 1):
-                for i in IDS:
-                    value = vote(
-                        r[i.rsplit(".", 1)[0].replace(".", "_") + "_criteria"], i
-                    )
-                    w.writerow(
-                        [n, r["Unnamed: 0"], i, value, {"yes": 1, "no": -1}.get(value)]
-                    )
-        db.execute(
-            "insert into historical_votes select * from read_csv(?,header=true,all_varchar=true)",
-            [str(save)],
-        )
-    db.execute("""create view historical_balance as select sequence_id,original_index,count(points) as answered,
-    count(*) filter(where response='conflict') as conflicts, sum(points) as partial_balance,
-    case when count(points)=(select count(*) from indicator_catalog) then sum(points) end as full_balance
-    from historical_votes group by all""")
     for name in (
         "indicator_catalog",
         "block_version",
         "indicator_screen",
         "score_readiness",
-        "historical_balance",
     ):
         q = db.execute("select * from " + name + " order by 1,2")
         with (root / (name + ".csv")).open("w", encoding="utf-8-sig", newline="") as f:

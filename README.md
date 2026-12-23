@@ -28,7 +28,7 @@ Para PDFs digitalizados, disponibilize o Tesseract com por, eng e spa. Confira o
 
 ## Estrutura
 
-- `pipeline.py` coordena a execução. Use `--no-browser` para processamento em lote e `--output` para outro destino.
+- `pipeline.py` lê os argumentos e chama `runner.build`. Use `--no-browser` para processamento em lote e `--output` para outro destino.
 - `src/rtrs_pipeline/extract.py` e `extraction_v2.py` tratam leitura, hashes, OCR e geometria.
 - `audit_blocks`, `audit_identity`, `audit_evidence` e `audit_cells` delimitam blocos e extraem textos.
 - `audit_signals`, `audit_context`, `audit_events` e `audit_registers` identificam menções, referências e vínculos candidatos.
@@ -75,14 +75,24 @@ O escore da dissertação (pp. 24–25) agrega respostas por exigência demonstr
 
 O código lê o arquivo histórico diretamente do histórico Git, sem trocar de ramo. Em clone raso use git fetch origin arquivo-pre-plataforma e execute de novo. Se o histórico estiver indisponível, o painel atual funciona e a série antiga fica vazia. Tabelas exportadas ao lado do banco e em DuckDB: company_stats, company_criteria, org_map, historical_rows e historical_companies.
 
-## Triagem de indicadores e reconstrução histórica
+## Triagem de indicadores
 
 A versão brasileira V4.0 foi usada como referência de comparação para 108 códigos de três níveis nos 28 critérios de produção. A unidade é o código, sem contar alíneas como pontos independentes. O teto de 135 pontos descrito na dissertação não foi reconciliado com essa unidade. Ver [interpretação brasileira V4.0, páginas 6 a 48](https://responsiblesoy.org/wp-content/uploads/2024/01/Interpretacao-Nacional-Brasileira-RTRS-Standard-Responsible-Soy-production-V4.0-22-2.pdf).
 
-- indicator_catalog compara os códigos da referência com a coluna Describe do prompt legado. A ausência da numeração não prova ausência do conteúdo.
+- indicator_catalog associa cada indicador ao critério e à fonte.
 - block_version busca citações explícitas de versão da soja entre o fim do bloco anterior e a página inicial do bloco atual. Uma única versão citada é uma hipótese. Isso não resolve o país, a aplicabilidade nem a abrangência de cada exigência.
 - indicator_screen aplica o catálogo apenas aos blocos com referência exclusiva a 4.0 nessa janela. Exige código citado no critério correspondente e exclui referências explicitamente sinalizadas como padrão grupal. Não há inferência de cumprimento por falta de texto nem atribuição de infração à empresa inteira.
 - score_readiness mostra quantos códigos têm menção, linguagem de constatação e falta de texto no critério. Nenhuma dessas contagens é um escore de cumprimento.
-- historical_votes e historical_balance auditam os pares explícitos de código e yes/no nas respostas arquivadas. Uma única resposta reconhecida vale +1 ou −1 só para o saldo parcial do modelo antigo. Conflitos e ausências ficam nulos. O saldo completo requer resposta única em todos os 108 códigos. O arquivo original reinicia o índice após 64 linhas. Não há vínculo empresarial inferido pela posição.
 
-Fontes históricas adicionais no mesmo commit do CSV empresarial: prompt_eng_rtrs.csv e llama2_result.csv. Os três arquivos podem ser recuperados pelo histórico local do Git. São conferidos pelo identificador de conteúdo. Se não estiverem disponíveis, a parte histórica correspondente fica sem dados.
+## Contratos e manutenção
+
+A aplicação é um monólito modular. Uma execução local publica uma edição completa. Separar serviços exigiria coordenar versões e falhas de rede sem benefício para esse processamento em lote. Para substituir o leitor, produza as entradas do modo --source e compare as tabelas com a mesma amostra. O restante independe da implementação do leitor.
+
+O módulo domain concentra normalização e critérios. storage cuida da leitura e escrita de CSVs das etapas de evidência. history isola a série empresarial antiga. A auditoria experimental das respostas do Llama e a coluna legacy_code_present saíram do fluxo. Para consultar a rotina anterior, use um worktree separado no commit efdc6bc2a29a0fd0ea803059b052919e2b85cf8c.
+
+quality exige exatamente uma linha de contexto e de evidência para cada combinação de bloco e critério. Duplicações e diferenças entre os conjuntos interrompem a publicação antes de atualizar LATEST. quality.json contabiliza documentos sem bloco separadamente. gaps.csv identifica PDF, bloco, página, linha e contexto das posições sem candidato. Importe criterion_id como texto. A leitura e a quantidade de tabelas referem-se à página do marcador. A resposta pode continuar em outra página.
+
+- titulo_sem_resposta_isolada indica que a regra de abertura não isolou a resposta ou que o recorte atingiu page_limit.
+- sem_tabela_detectada e sem_correspondencia distinguem a falta de geometria detectada de uma tabela sem célula associada.
+- sem_letras inclui valores numéricos. multiplas_celulas indica mais de uma opção.
+- suggestion_unvalidated sugere um início de resposta para conferência. O texto não alimenta o escore ou a classificação de NC.

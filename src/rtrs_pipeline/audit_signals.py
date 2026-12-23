@@ -1,24 +1,12 @@
+from .domain import fold
+from .storage import read, write
+
 """Screen RTRS evidence for explicit language. No automatic compliance decisions."""
 
-import csv
 import hashlib
 import json
 import re
-import unicodedata
 from collections import Counter, defaultdict
-
-
-def fold(s):
-    return (
-        "".join(
-            c
-            for c in unicodedata.normalize("NFD", s.lower())
-            if not unicodedata.combining(c)
-        )
-        .replace("‐", "-")
-        .replace("–", "-")
-    )
-
 
 NC = re.compile(
     r"\b(?:nao[- ]{0,2}conformidades?|no[ -]conformidad(?:es)?|non[ -]?conformit(?:y|ies)|n/?cs?)\b"
@@ -99,18 +87,6 @@ def detect(text):
             nearby_indicators=" ".join(sorted(set(IND.findall(scope)))),
             excerpt=raw[max(0, m.start() - 90) : min(right, m.end() + 150)],
         )
-
-
-def read(path):
-    with path.open(encoding="utf-8-sig", newline="") as f:
-        return list(csv.DictReader(f))
-
-
-def write(path, data, fields):
-    with path.open("w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=fields)
-        w.writeheader()
-        w.writerows(data)
 
 
 def main(root):

@@ -3,7 +3,7 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from rtrs_pipeline.score_audit import IDS, version_hits, vote
+from rtrs_pipeline.score_audit import IDS, version_hits
 
 
 class Scores(unittest.TestCase):
@@ -18,10 +18,3 @@ class Scores(unittest.TestCase):
             next(version_hits("Padrão RTRS de Produção de Soja Responsável V3.1"))[0],
             "3.1",
         )
-
-    def test_missing_is_not_negative(self):
-        body = "Audit Evaluation Text: " + chr(96) * 3 + "text" + chr(96) * 3
-        self.assertEqual(vote(body, "1.1.1"), "unknown")
-        yes = body + " ['1.1.1', 'yes']"
-        self.assertEqual(vote(yes, "1.1.1"), "yes")
-        self.assertEqual(vote(yes + " ['1.1.1','no']", "1.1.1"), "conflict")

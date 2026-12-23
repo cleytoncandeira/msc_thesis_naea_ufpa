@@ -5,7 +5,8 @@ import re
 import zipfile
 from collections import Counter
 
-from .audit_evidence import codes, norm, read, write
+from .domain import codes, norm
+from .storage import read, write
 
 
 def cells(page):

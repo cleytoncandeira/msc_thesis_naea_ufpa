@@ -21,3 +21,4 @@ references/*.zip
 .env
 .ruff_cache/
 data/processed_data/
+data/history/

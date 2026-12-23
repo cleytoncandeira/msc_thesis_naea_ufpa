@@ -6,7 +6,7 @@ import re
 from collections import Counter, defaultdict
 from datetime import datetime
 
-from .audit_blocks import norm
+from .domain import norm
 
 labels = {
     "organization": r"(?:nome da organizacao(?! certificada)|nombre de la organizacion|nome do cliente|nome da fazenda\s*/)",

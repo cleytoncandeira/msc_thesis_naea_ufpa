@@ -1,26 +1,17 @@
+from .domain import codes, norm
+
 """Locate candidate RTRS assessment sections, not unique audit events."""
 
 import csv
 import hashlib
 import json
 import re
-import unicodedata
 from collections import Counter, defaultdict
 
-codes = [f"{p}.{j}" for p, n in enumerate([3, 5, 4, 5, 11], 1) for j in range(1, n + 1)]
 start = re.compile(
     r"principio criterio desempenho do cliente|principio criterios desempeno del solicitante|(?:principio|principle) 1\s*:\s*(?:cumpri|cumpli|legal|conform)"
 )
 token = re.compile(r"(?<![\w.,])([1-5]\.\s*\d{1,2})(?!\w|[.,]\d)")
-
-
-def norm(s):
-    return " ".join(
-        unicodedata.normalize("NFKD", s.lower())
-        .encode("ascii", "ignore")
-        .decode()
-        .split()
-    )
 
 
 def analyze(pages):
