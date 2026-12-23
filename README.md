@@ -202,3 +202,13 @@ Em model_suggestions.csv, model_status fica vazio. O Python gera justificativa e
 ### Retomada após interrupção do Ollama
 
 Repita `python pipeline.py --pilot 155` na mesma edição e com o mesmo modelo. Cada resposta válida é salva imediatamente em model_cache. O contador recomeça em 1 e conta avaliações novas, excluindo cache e repetições de transporte. Cada avaliação admite uma segunda tentativa em caso de timeout ou falha de conexão. Se ambas falharem, model_suggestions.csv registra erro_tecnico e model_conditions.csv omite as condições desse item. O lote continua. Os dois CSVs são consolidados ao final. Uma nova execução tenta novamente os itens sem cache. A consulta inicial ao catálogo exige o Ollama disponível.
+
+### Reavaliação das condições e histórico de NC
+
+Com a mesma edição e model_suggestions.csv, execute `python pipeline.py --pilot 0`. Essa operação dispensa o Ollama e preserva os votos salvos. Havendo divergência entre o model_inputs.csv existente e as entradas reconstruídas, a reavaliação para antes de sobrescrever as entradas. A página indica o marcador do trecho. Confira a página exata no PDF.
+
+- pilot_audit.csv guarda previous_status e status. confirmed conta respostas positivas com suporte textual após os filtros e components conta os componentes, excluindo o gatilho de retirada. Para 5.2.2, interprete a recuperação somente com trigger igual a sim. NA continua provisório.
+- pilot_conditions.csv detalha reason. Uma citação cruzada isolada não confirma uma condição. Para vegetação em 4.5.1, recovered_id e recovered_text registram a recuperação de frase direta já citada em outra resposta da mesma avaliação. Os filtros lexicais em português podem perder paráfrases, traduções e relações entre frases.
+- pilot_nc_mentions.csv guarda menções por bloco e critério nos trechos principais elegíveis. linkage distingue código explícito e hipótese temática. correction registra texto de correção e closure exige revisão. repeated_text identifica redação normalizada igual, sem estabelecer identidade do evento. Compare unidade, ano e auditoria antes de consolidar. O arquivo não substitui o registro geral de NC.
+
+Na calibração de 155 avaliações, model_inputs permaneceu idêntico. As respostas aceitas passaram de 285/66/269 para 198/16/406 (sim/nao/incerto). As propostas passaram de 16/0/131/8 para 17/0/126/12 (C/NC/U/NA). Houve cinco menções históricas, três com texto normalizado igual. Estes números descrevem a amostra de ajuste. Não estimam acurácia. Use uma referência cega de outros relatórios, agrupando reaproveitamentos de texto e unidades antes de separar treino e validação. Nenhum peso ou escore foi alterado.

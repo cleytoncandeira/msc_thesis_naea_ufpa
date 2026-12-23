@@ -249,3 +249,62 @@ class Pilot(unittest.TestCase):
             },
         )
         self.assertEqual(r["status"], "U")
+
+
+class PilotReview(unittest.TestCase):
+    def test_mentions(self):
+        from rtrs_pipeline.pilot_review import mentions
+
+        p = {
+            "block_id": "b",
+            "pdf": "p",
+            "page": "1",
+            "criterion": "4.5",
+            "direct": "NC Fazenda A: nos mapas faltam cursos d'gua/Correção: mapas apresentados. NC Fazenda B: falta plano de fauna.",
+        }
+        a, b = mentions([p, p])
+        self.assertEqual(a["indicator"], "4.5.1")
+        self.assertEqual(a["correction"], "mapas apresentados.")
+        self.assertEqual(b["indicator"], "4.5.2")
+        self.assertEqual(b["closure"], "revisar")
+        for t in ("Sem NC.", "Não houve não conformidade.", "Possível NC?"):
+            self.assertFalse(mentions([dict(p, direct=t)]))
+        a = mentions([dict(p, direct="NC relativa ao item 5.2.1 na fazenda.")])[0]
+        self.assertEqual((a["indicator"], a["linkage"]), ("5.2.1", "explicito"))
+        self.assertEqual(
+            mentions([dict(p, direct="NC sem código.")])[0]["linkage"], "revisar"
+        )
+
+    def test_negative_and_ocr(self):
+        from rtrs_pipeline.pilot_review import screen
+
+        def check(code, k, v, t):
+            return screen(
+                code, k, v, {"principal": t, "cruzada": ""}, lm.ABSENT, lm.PRESENT
+            )[0]
+
+        self.assertEqual(
+            check("5.2.2", "retirada", "nao", "Não há captação de água."), "incerto"
+        )
+        self.assertEqual(
+            check(
+                "5.2.2",
+                "retirada",
+                "nao",
+                "Não foi evidenciada remoção de mata ciliar.",
+            ),
+            "nao",
+        )
+        self.assertEqual(
+            check(
+                "4.5.3", "especies", "nao", "Proibida a caça de espécies protegidas."
+            ),
+            "incerto",
+        )
+        self.assertEqual(
+            check("4.5.1", "agua", "sim", "Os mapas indicam cursos d'gua."), "sim"
+        )
+        self.assertEqual(
+            check("4.5.1", "vegetacao", "sim", "O CAR indica vegetação nativa."),
+            "incerto",
+        )

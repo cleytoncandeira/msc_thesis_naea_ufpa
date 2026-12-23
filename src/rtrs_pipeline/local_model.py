@@ -8,6 +8,7 @@ import re
 
 from .conditions import QUESTIONS, SYSTEM, propose, schema
 from .domain import norm
+from .pilot_review import clean, export_history, screen
 from .score_audit import IDS, URL
 from .storage import read, write
 
@@ -82,7 +83,7 @@ def evaluate(p, data, selected):
                 "justificativa": question,
             },
         )
-        votes[key] = vote if quote["principal"] else "incerto"
+        votes[key], reason = screen(p["indicator"], key, vote, quote, ABSENT, PRESENT)
         for name, ids in sources.items():
             ids.update(item[name])
         rows.append(
@@ -96,11 +97,37 @@ def evaluate(p, data, selected):
                 "question": question,
                 "model_answer": vote,
                 "answer": votes[key],
+                "reason": reason,
                 "selected_ids": json.dumps(item),
                 "principal": quote["principal"],
                 "cruzada": quote["cruzada"],
             }
         )
+    for row in rows:
+        row["recovered_id"] = ""
+        row["recovered_text"] = ""
+        if (
+            p["indicator"] == "4.5.1"
+            and row["reason"] == "revisar_vinculo"
+            and row["condition"] == "vegetacao"
+        ):
+            for sid, sentence in data["direct"].items():
+                if (
+                    sid in sources["principal"]
+                    and re.search(
+                        r"mapas? (?:indicando|que indicam|mostrando|mostram) .{0,120}vegetacao nativa",
+                        clean(sentence),
+                    )
+                    and not re.search(r"\b(?:nao|sem|exceto|nc)\b", clean(sentence))
+                ):
+                    row.update(
+                        answer="sim",
+                        reason="mapa_mesma_avaliacao",
+                        recovered_id=sid,
+                        recovered_text=sentence,
+                    )
+                    votes["vegetacao"] = "sim"
+                    break
     raw, why, nc = propose(data, votes)
     if nc:
         sources["principal"] = {nc}
@@ -122,7 +149,18 @@ def evaluate(p, data, selected):
         and result["control"] != "sem_remocao_identificada_revisar_historico"
     ):
         result.update(status="U", control="revisar_retirada")
-    result.update(model_status="", rule_status=raw)
+    result.update(
+        model_status="",
+        rule_status=raw,
+        confirmed=sum(v == "sim" and k != "retirada" for k, v in votes.items()),
+        components=len(votes) - int("retirada" in votes),
+    )
+    if "retirada" in votes:
+        result["trigger"] = votes["retirada"]
+    if result["status"] == "NA" and re.search(
+        r"regener|recuper|restaur|passivo", clean(p["direct"])
+    ):
+        result.update(status="U", control="revisar_passivo")
     return result, rows
 
 
@@ -222,7 +260,7 @@ REQUIRED = {
     "4.5.1": [
         r"mapa|cartograf",
         r"vegetacao nativa|mata nativa",
-        r"producao|cultivo|lavoura|agricola",
+        r"producao|cultivo|lavoura|agricola|produtiv",
         r"cursos? d(e |.?)agua|hidrograf|rios\b",
     ],
     "4.5.2": [
@@ -252,7 +290,7 @@ REQUIRED = {
     ],
 }
 ABSENT = re.compile(
-    r"\bnao ha areas ciliares de onde a vegetacao natural tenha sido removida\b|\b(?:nao (?:foram? |foi )?(?:identificad\w*|constatad\w*|observad\w*|houve|ha)|ausencia de|sem)\b[^.;]{0,65}\b(?:remocao|retirada|supressao|desmatamento)"
+    r"\bnao ha areas ciliares de onde a vegetacao natural tenha sido removida\b|\b(?:nao (?:foram? |foi )?(?:evidenciad\w*|identificad\w*|constatad\w*|observad\w*|houve|ha)|ausencia de|sem)\b[^.;]{0,65}\b(?:remocao|retirada|supressao|desmatamento)"
 )
 PRESENT = re.compile(
     r"\b(?:houve|ocorreu|identificad\w*|constatad\w*)\b[^.;]{0,55}\b(?:remocao|retirada|supressao|desmatamento)|vegetacao (?:natural |ciliar )*(?:foi |foi parcialmente )?(?:removida|suprimida)"
@@ -262,7 +300,7 @@ PRESENT = re.compile(
 def guard(p, response):
     code = p["indicator"]
     raw = response["status"]
-    quote = norm(response["principal"])
+    quote = clean(response["principal"])
     full = norm(p["direct"])
 
     def result(status, why):
@@ -324,12 +362,33 @@ def guard(p, response):
     return result(raw, "manter_proposta")
 
 
+CONDITION_FIELDS = [
+    "block_id",
+    "pdf",
+    "indicator",
+    "page",
+    "other_page",
+    "condition",
+    "question",
+    "model_answer",
+    "answer",
+    "reason",
+    "recovered_id",
+    "recovered_text",
+    "selected_ids",
+    "principal",
+    "cruzada",
+    "key",
+]
+
+
 def audit_existing(folder, tasks):
     path = folder / "model_suggestions.csv"
     if not path.exists():
         return
     index = {(p["block_id"], p["indicator"]): p for p in tasks}
     out = []
+    details = []
     for row in read(path):
         p = index.get((row["block_id"], row["indicator"]))
         if not p or p["pdf"] != row["pdf"]:
@@ -342,13 +401,15 @@ def audit_existing(folder, tasks):
             evaluated = failure(r["justificativa"])
         elif "rule_status" in row:
             data, _ = request_packet(p)
-            evaluated, _ = evaluate(p, data, json.loads(row["selected_ids"]))
+            evaluated, conditions = evaluate(p, data, json.loads(row["selected_ids"]))
+            details.extend(dict(x, key=row["key"]) for x in conditions)
         elif "selected_ids" in row:
             data, _ = request_packet(p)
             evaluated = guard(p, decode(p, data, json.loads(row["selected_ids"])))
         else:
             evaluated = guard(p, check(p, r))
-        out.append({**row, **evaluated})
+        out.append({**row, **evaluated, "previous_status": row["status"]})
+    write(folder / "pilot_conditions.csv", details, CONDITION_FIELDS)
     if out:
         write(
             folder / "pilot_audit.csv",
@@ -390,7 +451,14 @@ def run(folder, limit):
     tasks = list(packets(read(folder / "results.csv")))
     if not tasks:
         raise ValueError("Sem blocos elegíveis")
-    write(folder / "model_inputs.csv", tasks, list(tasks[0]))
+    source = folder / "model_inputs.csv"
+    if limit == 0 and source.exists() and (folder / "model_suggestions.csv").exists():
+        original = read(source)
+        if original != [{k: str(v) for k, v in task.items()} for task in tasks]:
+            raise ValueError(
+                "Entradas divergentes. Preserve a edição e confira as fontes antes da auditoria."
+            )
+    write(source, tasks, list(tasks[0]))
     write(
         folder / "crosswalk.csv",
         [
@@ -415,6 +483,7 @@ def run(folder, limit):
         ],
         ["indicator", "condition", "question"],
     )
+    export_history(folder, tasks)
     if limit == 0:
         audit_existing(folder, tasks)
         return
@@ -498,21 +567,7 @@ def run(folder, limit):
         write(
             folder / "model_conditions.csv",
             details,
-            [
-                "block_id",
-                "pdf",
-                "indicator",
-                "page",
-                "other_page",
-                "condition",
-                "question",
-                "model_answer",
-                "answer",
-                "selected_ids",
-                "principal",
-                "cruzada",
-                "key",
-            ],
+            CONDITION_FIELDS,
         )
         os.replace(tmp, dest)
         errors = sum(row["control"] == "erro_tecnico" for row in out)
