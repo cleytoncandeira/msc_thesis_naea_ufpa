@@ -3,6 +3,7 @@
 import hashlib
 from collections import Counter, defaultdict
 
+from . import event_identity
 from .audit_registers import link_check
 from .domain import norm
 from .pilot_review import mentions
@@ -262,4 +263,5 @@ def build(root):
             "finding_example",
         ],
     )
+    event_identity.export(out,rows)
     return out

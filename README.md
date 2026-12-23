@@ -215,7 +215,7 @@ Na calibração de 155 avaliações, model_inputs permaneceu idêntico. As respo
 
 ## Histórico documental de NC
 
-A etapa 11 roda após o painel. Para reconstruir somente os CSVs da última edição use `python pipeline.py --nc-history`. A pasta nc_history é derivada e os quatro arquivos são substituídos. Mantenha revisões manuais fora dela. O comando usa os registros, indicadores, candidatos, identidades, cadastro, lista de documentos sem bloco e passagens da edição. Não chama Ollama. IDs de fonte repetidos e vínculos entre PDFs incompatíveis interrompem a execução.
+A etapa 11 roda após o painel. Para reconstruir somente os CSVs da última edição use `python pipeline.py --nc-history`. A pasta nc_history é derivada e os arquivos derivados são substituídos. Mantenha revisões manuais fora dela. O comando usa os registros, indicadores, candidatos, identidades, cadastro, lista de documentos sem bloco e passagens da edição. Não chama Ollama. IDs de fonte repetidos e vínculos entre PDFs incompatíveis interrompem a execução.
 
 - coverage.csv inclui PDFs sem sinais. Zero indica ausência de detecção no recorte extraído.
 - sources.csv preserva linhas de tabela (table), candidatos narrativos (narrative) e menções de NC recuperadas nas passagens (mention). As três camadas se sobrepõem. Não some como ocorrências. Em texto, page é a página do marcador. Em tabela, a identificação do bloco anterior é uma hipótese. Campos hint não confirmam autoria, data ou unidade. Uma ação relatada não comprova encerramento.
@@ -223,3 +223,14 @@ A etapa 11 roda após o painel. Para reconstruir somente os CSVs da última edi�
 - repetitions.csv agrupa somente descrições de tabela normalizadas idênticas. same_context_hint exige coincidência dos campos preenchidos de fazenda, data, indicadores e escopo conhecido. Confirme a unidade e o ciclo no PDF. Nem datas distintas nem texto igual provam reincidência.
 
 Na edição de referência com escopos revisados, 217 PDFs, 1.614 linhas de tabela e 869 candidatos originais foram preservados. Há 580 menções adicionais como camada de busca, 1.603 vínculos e 417 grupos de texto repetido. Não houve alteração dos escores. Contagens podem variar conforme a edição.
+
+### Identidades e séries candidatas
+
+A mesma etapa gera quatro tabelas adicionais em nc_history. As chaves são hipóteses de trabalho. Não representam cadastros oficiais. Os resultados são condicionados aos relatórios disponíveis e aos blocos anteriores associados às tabelas.
+
+- events.csv usa somente linhas tabulares. O agrupamento entre PDFs exige igualdade de organização normalizada, fazenda individual, período textual com ano único, certificado (inclusive se ausente em ambos), escopo conhecido, conjunto de indicadores, gravidade, descrição e ação normalizadas. Se houver repetição dentro do mesmo PDF no grupo, todas ficam separadas. Dados insuficientes conservam uma linha por fonte. context_id facilita comparar nomes alternativos sem fundi-los. A chave do evento pode mudar com correções de identidade.
+- event_sources.csv liga cada linha original a exatamente um grupo. Use source_id com sources.csv e event_id com events.csv. Menções e narrativas continuam separadas para não inflar contagens.
+- company_candidates.csv reúne grupos por nome normalizado, excluindo nomes ausentes, inválidos ou conflitantes. Podem ser grupos de produtores. farm_id depende da organização. audit_id agrupa período e certificado dentro dessa organização. Confira os campos originais antes de atribuir responsabilidade.
+- organization_year.csv conserva o conjunto de indicadores sem explodir registros com vários códigos. Exige ano candidato, organização e escopo conhecidos. first_observed_year e last_observed_year delimitam anos observados na série, não datas de abertura e encerramento. observed_years maior que um aponta repetição temática. Uma nova infração após encerramento comprovado exige evidências adicionais.
+
+Comparação com os mesmos dados de referência: as 1.614 linhas ficaram em 1.409 grupos candidatos, 139 com múltiplas fontes, 289 com uma fonte e 981 incompletos. As 1.614 chaves de origem foram preservadas. Há 30 nomes normalizados, 149 chaves de unidade e 67 de auditoria. O painel anual contém 476 combinações com ano e representa 1.284 linhas. As demais ficam fora desse painel. Não usar essas quantidades como taxas de descumprimento ou ranking. A etapa não modifica escores.
