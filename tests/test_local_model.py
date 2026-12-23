@@ -12,22 +12,22 @@ from pipeline import local_model as lm
 
 class Pilot(unittest.TestCase):
     def setUp(self):
-        self.row = dict(
-            block_id="a",
-            criterion_id="4.5",
-            pdf="p",
-            origin="original",
-            marker_page="1",
-            version_hint="4.0",
-            possible_blank="False",
-            passage="Foi apresentado mapa da propriedade.",
-        )
-        self.response = dict(
-            status="C",
-            principal=self.row["passage"],
-            cruzada="",
-            justificativa="simulada",
-        )
+        self.row = {
+            "block_id": "a",
+            "criterion_id": "4.5",
+            "pdf": "p",
+            "origin": "original",
+            "marker_page": "1",
+            "version_hint": "4.0",
+            "possible_blank": "False",
+            "passage": "Foi apresentado mapa da propriedade.",
+        }
+        self.response = {
+            "status": "C",
+            "principal": self.row["passage"],
+            "cruzada": "",
+            "justificativa": "simulada",
+        }
 
     def test_cross(self):
         rows = [self.row, dict(self.row, criterion_id="5.2", block_id="b")]
@@ -52,14 +52,21 @@ class Pilot(unittest.TestCase):
 
             def fake(path, payload=None):
                 if path == "tags":
-                    return dict(models=[dict(name="qwen3:8b", digest="simulado")])
-                return dict(
-                    message=dict(
-                        content=json.dumps(
-                            dict(self.response, principal=["P1"], cruzada=[])
+                    return {"models": [{"name": "qwen3:8b", "digest": "simulado"}]}
+                return {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                k: {
+                                    "resposta": "sim",
+                                    "principal": ["P1"],
+                                    "cruzada": [],
+                                }
+                                for k in payload["format"]["required"]
+                            }
                         )
-                    )
-                )
+                    }
+                }
 
             with patch.object(lm, "api", side_effect=fake) as m:
                 lm.run(root, 0)
@@ -68,6 +75,46 @@ class Pilot(unittest.TestCase):
                 lm.run(root, 1)
                 self.assertEqual(len(lm.read(root / "model_suggestions.csv")), 2)
                 self.assertEqual(m.call_count, 4)
+                lm.run(root, 0)
+                self.assertEqual(len(lm.read(root / "model_conditions.csv")), 9)
+                self.assertEqual(len(lm.read(root / "pilot_audit.csv")), 2)
+
+    def assess(self, code, text, vote="sim", direct=True):
+        row = dict(self.row, criterion_id=code.rsplit(".", 1)[0], passage=text)
+        packet = next(p for p in lm.packets([row]) if p["indicator"] == code)
+        packet["support"] = "Apoio externo."
+        data, schema = lm.request_packet(packet)
+        answers = {
+            k: {
+                "resposta": vote,
+                "principal": ["P1"] if direct else [],
+                "cruzada": ["X1"],
+            }
+            for k in schema["required"]
+        }
+        return lm.evaluate(packet, data, answers)[0]["status"]
+
+    def test_conditions(self):
+        t = "O mapa mostra vegetação nativa, produção e hidrografia."
+        self.assertEqual(self.assess("4.5.1", t), "C")
+        self.assertEqual(self.assess("4.5.1", t, direct=False), "U")
+        self.assertEqual(
+            self.assess("4.5.1", t.replace("produção", "áreas abertas")), "U"
+        )
+        self.assertEqual(self.assess("4.5.2", "Há proibição de caça.", "nao"), "U")
+        self.assertEqual(
+            self.assess("4.5.2", "NC no indicador 4.5.2.", "incerto"), "NC"
+        )
+        self.assertEqual(self.assess("4.5.2", "NC no indicador 4.5.3.", "incerto"), "U")
+        self.assertEqual(
+            self.assess("4.5.2", "Sem NC no indicador 4.5.2.", "incerto"), "U"
+        )
+
+    def test_trigger(self):
+        t = "Não foram identificados pontos de remoção em áreas ciliares."
+        self.assertEqual(self.assess("5.2.2", t, "nao"), "NA")
+        self.assertEqual(self.assess("5.2.2", t, "incerto"), "U")
+        self.assertEqual(self.assess("5.2.2", "Nada consta.", "nao"), "U")
 
     def test_cleanup(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -82,7 +129,7 @@ class Pilot(unittest.TestCase):
 
     def screen(self, code, text, status):
         return lm.guard(
-            dict(indicator=code, direct=text), dict(status=status, principal=text)
+            {"indicator": code, "direct": text}, {"status": status, "principal": text}
         )["status"]
 
     def test_report50(self):
@@ -156,7 +203,11 @@ class Pilot(unittest.TestCase):
     def test_contradiction(self):
         t = "NC registrada para 4.5.1."
         r = lm.guard(
-            dict(indicator="4.5.1", direct=t),
-            dict(status="NC", principal=t, justificativa="Não configura infração."),
+            {"indicator": "4.5.1", "direct": t},
+            {
+                "status": "NC",
+                "principal": t,
+                "justificativa": "Não configura infração.",
+            },
         )
         self.assertEqual(r["status"], "U")

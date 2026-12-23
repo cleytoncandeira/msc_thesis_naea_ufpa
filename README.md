@@ -183,7 +183,7 @@ python pipeline.py --cleanup-empty remove apenas diretórios vazios nas árvores
 
 ### Conferência do piloto
 
-Com model_suggestions.csv existente, --pilot 0 também produz pilot_audit.csv sem chamar Ollama. O arquivo de entrada é preservado. model_status mantém a proposta do modelo. status registra a saída após controles conservadores e control explica a regra aplicada. justificativa pertence ao modelo original. Releia a evidência quando houver divergência. A comparação exige os textos da mesma edição. Guarde o CSV original antes de iniciar novas chamadas. A mudança de instruções invalida as chaves de cache do piloto anterior.
+Com model_suggestions.csv existente, --pilot 0 também produz pilot_audit.csv sem chamar Ollama. O arquivo de entrada é preservado. Nos arquivos antigos, model_status mantém a proposta do modelo. status registra a saída após controles conservadores e control explica a regra aplicada. Nos arquivos antigos, justificativa pertence ao modelo original. Releia a evidência quando houver divergência. A comparação exige os textos da mesma edição. Guarde o CSV original antes de iniciar novas chamadas. A mudança de instruções invalida as chaves de cache do piloto anterior.
 
 A guarda central do mapa é opcional. C exige marcadores textuais mínimos na citação principal. NC requer constatação explícita ligada ao código exato. Em 5.2.2, um relato de ausência de remoção ciliar pode gerar NA provisório, sujeito à verificação do histórico e de eventuais passivos. As regras são filtros linguísticos em português e podem errar. Nenhuma saída altera escores automaticamente. Os cinco casos usados no ajuste não são amostra independente de validação.
 
@@ -192,3 +192,9 @@ A guarda central do mapa é opcional. C exige marcadores textuais mínimos na ci
 O piloto apresenta frases P1, P2 etc. do critério principal e X1, X2 etc. do apoio. O modelo escolhe listas de IDs, e o programa recompõe as frases originais na ordem da fonte. selected_ids guarda a saída estruturada. Uma citação localizada não comprova a interpretação. As páginas são as dos marcadores, e o texto pode continuar em outra página.
 
 Se control for erro_tecnico, model_status fica vazio e status fica U por segurança. Não conte essa linha como abstenção do modelo. Use --pilot 0 antes de rodar novamente para reclassificar erros antigos em pilot_audit.csv sem chamar o modelo. O pedido atualizado invalida o cache antigo. Antes de substituir um CSV com conteúdo diferente, o piloto guarda o anterior em model_cache/previous_<hash>.csv.
+
+### Triagem por condições
+
+Use `python pipeline.py --pilot 0` para exportar as 20 perguntas em condition_catalog.csv. Rode `python pipeline.py --pilot 10` para até dez chamadas novas, uma por bloco e indicador. Cada chamada responde várias perguntas. O modelo seleciona frases e responde sim, nao ou incerto. A omissão é incerta. model_conditions.csv registra model_answer e a resposta aceita em answer. Sem frase principal, a resposta vira incerto. Erros técnicos aparecem só em model_suggestions.csv. Relacione as duas tabelas por key.
+
+Em model_suggestions.csv, model_status fica vazio. O Python gera justificativa e rule_status antes dos filtros. Consulte status e control depois dos filtros. Todas as condições precisam de sim para propor C. Uma negativa isolada não gera NC. A busca de NC exige vínculo textual direto com o código no trecho principal e pode perder outras formulações. Em 5.2.2, negativa de retirada com suporte explícito pode sugerir NA provisório. Revise o histórico antes de excluir do denominador. U significa indeterminado. Não some condições como se fossem indicadores. A regra de SE para vazios no escore do critério permanece independente.
