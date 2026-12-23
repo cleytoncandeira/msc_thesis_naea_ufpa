@@ -114,6 +114,26 @@ def parse(p):
             )
 
 
+def link_check(r, group, ref):
+    scope = r["scope_hint"]
+    conflict = (
+        scope == "custody"
+        or (scope == "group" and not group)
+        or (scope == "production" and group)
+    )
+    a = set(ref["explicit_levels"].split())
+    b = set(r["level_terms"].split())
+    return (
+        "scope_mismatch"
+        if conflict
+        else "level_conflict"
+        if a and b and not a & b
+        else "unknown_scope"
+        if scope == "unknown"
+        else "compatible_hint"
+    )
+
+
 def main(root):
     src = root / "audit_events"
     out = root / "audit_registers"
@@ -169,23 +189,7 @@ def main(root):
         i = ref["indicator"]
         group = c["group_standard_hint"] == "True"
         for r in lookup[c["block_id"], i]:
-            scope = r["scope_hint"]
-            conflict = (
-                scope == "custody"
-                or (scope == "group" and not group)
-                or (scope == "production" and group)
-            )
-            a = set(ref["explicit_levels"].split())
-            b = set(r["level_terms"].split())
-            issue = (
-                "scope_mismatch"
-                if conflict
-                else "level_conflict"
-                if a and b and not a & b
-                else "unknown_scope"
-                if scope == "unknown"
-                else "compatible_hint"
-            )
+            issue = link_check(r, group, ref)
             links.append(
                 dict(
                     candidate_id=cid,

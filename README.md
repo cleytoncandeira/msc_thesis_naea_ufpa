@@ -212,3 +212,14 @@ Com a mesma edição e model_suggestions.csv, execute `python pipeline.py --pilo
 - pilot_nc_mentions.csv guarda menções por bloco e critério nos trechos principais elegíveis. linkage distingue código explícito e hipótese temática. correction registra texto de correção e closure exige revisão. repeated_text identifica redação normalizada igual, sem estabelecer identidade do evento. Compare unidade, ano e auditoria antes de consolidar. O arquivo não substitui o registro geral de NC.
 
 Na calibração de 155 avaliações, model_inputs permaneceu idêntico. As respostas aceitas passaram de 285/66/269 para 198/16/406 (sim/nao/incerto). As propostas passaram de 16/0/131/8 para 17/0/126/12 (C/NC/U/NA). Houve cinco menções históricas, três com texto normalizado igual. Estes números descrevem a amostra de ajuste. Não estimam acurácia. Use uma referência cega de outros relatórios, agrupando reaproveitamentos de texto e unidades antes de separar treino e validação. Nenhum peso ou escore foi alterado.
+
+## Histórico documental de NC
+
+A etapa 11 roda após o painel. Para reconstruir somente os CSVs da última edição use `python pipeline.py --nc-history`. A pasta nc_history é derivada e os quatro arquivos são substituídos. Mantenha revisões manuais fora dela. O comando usa os registros, indicadores, candidatos, identidades, cadastro, lista de documentos sem bloco e passagens da edição. Não chama Ollama. IDs de fonte repetidos e vínculos entre PDFs incompatíveis interrompem a execução.
+
+- coverage.csv inclui PDFs sem sinais. Zero indica ausência de detecção no recorte extraído.
+- sources.csv preserva linhas de tabela (table), candidatos narrativos (narrative) e menções de NC recuperadas nas passagens (mention). As três camadas se sobrepõem. Não some como ocorrências. Em texto, page é a página do marcador. Em tabela, a identificação do bloco anterior é uma hipótese. Campos hint não confirmam autoria, data ou unidade. Uma ação relatada não comprova encerramento.
+- links.csv relaciona fontes pelo bloco e indicador, com checagem de escopo e nível quando disponível. O vínculo é provisório e pode ser múltiplo. Para contar linhas de tabela, use source_id de table antes de qualquer junção.
+- repetitions.csv agrupa somente descrições de tabela normalizadas idênticas. same_context_hint exige coincidência dos campos preenchidos de fazenda, data, indicadores e escopo conhecido. Confirme a unidade e o ciclo no PDF. Nem datas distintas nem texto igual provam reincidência.
+
+Na edição de referência com escopos revisados, 217 PDFs, 1.614 linhas de tabela e 869 candidatos originais foram preservados. Há 580 menções adicionais como camada de busca, 1.603 vínculos e 417 grupos de texto repetido. Não houve alteração dos escores. Contagens podem variar conforme a edição.

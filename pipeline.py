@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 from rtrs_pipeline import local_model
-from rtrs_pipeline.runner import build
+from rtrs_pipeline.runner import build, nc_history
 
 
 def cleanup(root):
@@ -33,6 +33,11 @@ def main():
     src = parser.add_mutually_exclusive_group()
     src.add_argument("--source", type=Path, default=ROOT / "outputs/extraction_v203")
     src.add_argument("--pdfs", type=Path)
+    src.add_argument(
+        "--nc-history",
+        action="store_true",
+        help="Reconciliar NC da última edição sem extrair PDFs",
+    )
     src.add_argument("--open", action="store_true")
     parser.add_argument(
         "--verify-pdfs",
@@ -53,6 +58,10 @@ def main():
     dest = args.output.resolve()
     if args.cleanup_empty:
         cleanup(ROOT)
+        return
+    if args.nc_history:
+        folder = dest / (dest / "LATEST").read_text().strip()
+        print(nc_history.build(folder))
         return
     if args.pilot is not None:
         if args.pilot < 0:

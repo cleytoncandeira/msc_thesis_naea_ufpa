@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +21,7 @@ from rtrs_pipeline import (
     audit_identity,
     audit_registers,
     audit_signals,
+    nc_history,
     quality,
     warehouse,
 )
@@ -33,7 +34,7 @@ def sha(p):
 
 def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=None):
     output.mkdir(exist_ok=True, parents=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     final = output / stamp
     work = Path(tempfile.mkdtemp(dir=output, prefix=".building-"))
     try:
@@ -102,6 +103,7 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=N
             step("08 Registros de NC", audit_registers.main)
             step("09 Diagnóstico", quality.main, verify_pdfs)
             step("10 DuckDB e painel", warehouse.build, stamp)
+            step("11 Histórico documental de NC", nc_history.build)
         inputs = {
             p.name: sha(p)
             for p in work.iterdir()

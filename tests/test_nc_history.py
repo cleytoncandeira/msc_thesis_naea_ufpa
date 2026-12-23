@@ -1,0 +1,92 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from rtrs_pipeline.nc_history import build, index
+from rtrs_pipeline.storage import read, write
+
+
+class HistoryTest(unittest.TestCase):
+    def test_duplicate(self):
+        with self.assertRaises(ValueError):
+            index([{"id": "a"}] * 2, "id")
+
+    def test_preserve_grain(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def save(name, rows):
+                path = root / (name + ".csv")
+                path.parent.mkdir(exist_ok=True)
+                write(path, rows, list(rows[0]))
+
+            blocks = [{"block_id": f"{d}#1", "pdf": d} for d in "ab"]
+            save("registry", blocks)
+            save("without_block", [{"document_id": "c", "pdf": "c"}])
+            save("audit_identity/identity", [dict(x, date="2022") for x in blocks])
+            regs = [
+                {
+                    "register_id": d + ":1:1:1",
+                    "pdf": d,
+                    "page": "1",
+                    "preceding_block_hint": d + "#1",
+                    "description": "Mesma redação",
+                    "scope_hint": "production",
+                    "farm_heading_hint": "A",
+                    "level_terms": "menor",
+                    "indicators": "5.2.1",
+                    "action_or_evidence": "",
+                }
+                for d in "ab"
+            ]
+            save("audit_registers/register_rows", regs)
+            save(
+                "audit_events/candidates",
+                [
+                    dict(
+                        blocks[0],
+                        candidate_id="one",
+                        marker_page="1",
+                        indicators="5.2.1",
+                        segment="NC",
+                        farm_hints="",
+                        signal="label_only",
+                        group_standard_hint="False",
+                    )
+                ],
+            )
+            save(
+                "audit_events/indicators",
+                [
+                    {
+                        "candidate_id": "one",
+                        "indicator": "5.2.1",
+                        "explicit_levels": "maior",
+                    }
+                ],
+            )
+            save(
+                "results",
+                [
+                    dict(
+                        blocks[0],
+                        criterion_id="5.2",
+                        marker_page="1",
+                        possible_blank="False",
+                        passage="Sem NC.",
+                    )
+                ],
+            )
+            out = build(root)
+            self.assertEqual(len(read(out / "coverage.csv")), 3)
+            self.assertEqual(len(read(out / "sources.csv")), 3)
+            self.assertEqual(
+                [x["check"] for x in read(out / "links.csv")], ["level_conflict"]
+            )
+            self.assertEqual(read(out / "repetitions.csv")[0]["documents"], "2")
+            regs[0]["preceding_block_hint"] = "b#1"
+            save("audit_registers/register_rows", regs)
+            with self.assertRaises(ValueError):
+                build(root)
