@@ -73,3 +73,49 @@ class Pilot(unittest.TestCase):
             self.assertFalse((r / "scripts" / "old").exists())
             self.assertTrue((r / "scripts" / "test.py").exists())
             self.assertTrue((r / "data").exists())
+
+    def screen(self, code, text, status):
+        return lm.guard(
+            dict(indicator=code, direct=text), dict(status=status, principal=text)
+        )["status"]
+
+    def test_report50(self):
+        ban = "A prática da caça e pesca é proibida na fazenda. Evidenciado placas de aviso."
+        water = "Verificado em visitas e por mapas que as matas estão presentes nos rios. Não foram identificados pontos de remoção da vegetação natural em áreas ciliares."
+        self.assertEqual(
+            self.screen(
+                "4.5.1",
+                "Mapa com áreas abertas consolidadas, vegetação nativa e cursos d’água.",
+                "C",
+            ),
+            "U",
+        )
+        self.assertEqual(self.screen("4.5.2", ban, "NC"), "U")
+        self.assertEqual(self.screen("4.5.3", ban, "C"), "U")
+        self.assertEqual(self.screen("5.2.1", water, "C"), "U")
+        self.assertEqual(self.screen("5.2.2", water, "NC"), "NA")
+        self.assertEqual(
+            self.screen(
+                "5.2.2", water + " Contudo, houve remoção em outra fazenda.", "NC"
+            ),
+            "U",
+        )
+
+    def test_controls(self):
+        self.assertEqual(
+            self.screen(
+                "4.5.1",
+                "Mapa com áreas de produção, vegetação nativa e cursos de água.",
+                "C",
+            ),
+            "C",
+        )
+        self.assertEqual(
+            self.screen("4.5.2", "Constatada NC no indicador 4.5.2.", "NC"), "NC"
+        )
+        self.assertEqual(
+            self.screen("4.5.2", "Constatada NC no indicador 4.5.3.", "NC"), "U"
+        )
+        self.assertEqual(
+            self.screen("5.2.2", "Nada foi informado sobre o plano.", "NC"), "U"
+        )

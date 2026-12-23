@@ -180,3 +180,9 @@ Com Ollama local em execução, use ollama pull qwen3:8b e depois python pipelin
 ## Limpeza
 
 python pipeline.py --cleanup-empty remove apenas diretórios vazios nas árvores scripts, notebooks, experiments e legacy da raiz. Preserva arquivos, links, junções, insumos e resultados. Não use git clean para essa finalidade.
+
+### Conferência do piloto
+
+Com model_suggestions.csv existente, --pilot 0 também produz pilot_audit.csv sem chamar Ollama. O arquivo de entrada é preservado. model_status mantém a proposta do modelo. status registra a saída após controles conservadores e control explica a regra aplicada. justificativa pertence ao modelo original. Releia a evidência quando houver divergência. A comparação exige os textos da mesma edição. Guarde o CSV original antes de iniciar novas chamadas. A mudança de instruções invalida as chaves de cache do piloto anterior.
+
+A guarda central do mapa é opcional. C exige marcadores textuais mínimos na citação principal. NC requer constatação explícita ligada ao código exato. Em 5.2.2, um relato de ausência de remoção ciliar pode gerar NA provisório, sujeito à verificação do histórico e de eventuais passivos. As regras são filtros linguísticos em português e podem errar. Nenhuma saída altera escores automaticamente. Os cinco casos usados no ajuste não são amostra independente de validação.
