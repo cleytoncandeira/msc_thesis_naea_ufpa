@@ -326,6 +326,60 @@
       avaliações, e uma mesma ocorrência pode aparecer em mais de um documento.
     </p>
     <div class="kpis" id="kpis"></div>
+    <section style="margin: 28px 0 40px">
+      <div class="row">
+        <h2>Escore documental por critério</h2>
+        <small id="sCount"></small>
+      </div>
+      <p>
+        Triagem experimental em 28 critérios. C indica possível cumprimento, NC
+        indica possível descumprimento e SE indica falta de evidência. NA fica
+        fora do saldo. Cada pendência pode variar de −1 a +1.
+      </p>
+      <div class="tools">
+        <select id="sGroup" aria-label="Agrupar resultados">
+          <option value="org">Organização</option>
+          <option value="code">Critério</option>
+          <option value="principle">Princípio</option>
+          <option value="block">Bloco e documento</option>
+        </select>
+        <select id="sVersion" aria-label="Versão normativa">
+          <option value="">Todas as versões</option>
+        </select>
+        <input
+          id="sQuery"
+          type="search"
+          placeholder="Organização ou PDF"
+          aria-label="Filtrar organização ou PDF"
+        />
+        <button id="sExport">Exportar recorte ↓</button>
+      </div>
+      <p id="sHelp"></p>
+      <div class="scroll" style="max-height: 340px">
+        <table>
+          <thead>
+            <tr id="sHead"></tr>
+          </thead>
+          <tbody id="sBody"></tbody>
+        </table>
+      </div>
+      <small
+        >Selecione uma linha para conferir os trechos. Os limites mostram
+        cenários para pendências, sem medir precisão. Grupos por grafia podem
+        incluir unidades distintas.</small
+      >
+      <details>
+        <summary id="sRegisters">
+          Registros de não conformidade por gravidade
+        </summary>
+        <div id="sRows"></div>
+      </details>
+      <details>
+        <summary id="sValidated"></summary>
+        <div id="sFinal"></div>
+      </details>
+    </section>
+
     <section style="margin-bottom: 32px">
       <div class="row">
         <h2>Empresas e grupos de produtores</h2>
@@ -806,6 +860,229 @@
     $("filter").onchange = apply;
     $("close").onclick = () => $("detail").close();
     const labels = new Map(A.org_map);
+    function setupScores() {
+      const orgNames = new Map(A.company_stats.map((r) => [r[0], r[1]]));
+      const header = [
+        "Grupo",
+        "Versão",
+        "Posições",
+        "C",
+        "NC",
+        "SE",
+        "NA",
+        "Pendentes",
+        "Revisadas",
+        "Saldo parcial",
+        "Mín.",
+        "Máx.",
+      ];
+      const versions = { unknown: "Indefinida", mixed: "Múltiplas" };
+      const intro = {
+        C: "Cumprimento proposto",
+        NC: "Descumprimento proposto",
+        NA: "Possível inaplicabilidade",
+        SE: "Sem evidência",
+        U: "Pendente",
+      };
+      header.forEach((t) => el("th", $("sHead"), t));
+      for (const v of [...new Set(A.results.map((r) => r[7]))].sort())
+        el("option", $("sVersion"), versions[v] || v).value = v;
+      function detail(g) {
+        const panel = $("info");
+        panel.replaceChildren();
+        $("title").textContent = g.name + " · " + g.version;
+        const select = el("select", panel);
+        select.setAttribute("aria-label", "Filtrar classificação");
+        el("option", select, "Todos os trechos").value = "";
+        Object.entries(intro).forEach(
+          ([k, v]) => (el("option", select, k + " · " + v).value = k),
+        );
+        const list = el("div", panel);
+        function render() {
+          list.replaceChildren();
+          const all = g.items.filter(
+            (r) => !select.value || r[2] === select.value,
+          );
+          el("p", list, all.length + " posições");
+          let i = 0;
+          function more() {
+            for (const [b, c, s, reason, stage, origin, extra] of all.slice(
+              i,
+              i + 35,
+            )) {
+              const src = sources.get(b + "|" + c);
+              const item = el("details", list);
+              el(
+                "summary",
+                item,
+                s +
+                  " · " +
+                  c +
+                  " · " +
+                  file(M.get(b)[0]) +
+                  " · bloco " +
+                  id(b) +
+                  " · pág. " +
+                  src[2],
+              );
+              el(
+                "small",
+                item,
+                [stage, origin, reason]
+                  .map((v) => v.replaceAll("_", " "))
+                  .join(" · "),
+              );
+              el("p", item, src[3] || extra || "Zero ou campo vazio.");
+            }
+            i += 35;
+            if (i < all.length) {
+              const btn = el("button", list, "Ver mais", () => {
+                btn.remove();
+                more();
+              });
+            }
+          }
+          more();
+        }
+        select.onchange = render;
+        render();
+        $("detail").showModal();
+        $("detail").scrollTop = 0;
+      }
+      function paint() {
+        const mode = $("sGroup").value,
+          ver = $("sVersion").value,
+          query = fold($("sQuery").value);
+        const groups = new Map();
+        let count = 0;
+        for (const r of A.results) {
+          const [b, c, status, , stage, , , v, blank] = r,
+            org = labels.get(b),
+            pdf = file(M.get(b)[0]),
+            label = orgNames.get(org) || "Sem identificação";
+          if (
+            (ver && ver !== v) ||
+            (blank && mode !== "block") ||
+            (mode === "org" && !org) ||
+            !fold(label + " " + pdf + " " + M.get(b)[0]).includes(query)
+          )
+            continue;
+          const name =
+            mode === "org"
+              ? label
+              : mode === "code"
+                ? c
+                : mode === "principle"
+                  ? "Princípio " + c.split(".")[0]
+                  : pdf +
+                    " · " +
+                    id(b) +
+                    (blank ? " · possível formulário vazio" : "");
+          const key = JSON.stringify([
+            mode === "block" ? b : mode === "org" ? org : name,
+            v,
+          ]);
+          if (!groups.has(key))
+            groups.set(key, {
+              name,
+              version: versions[v] || v,
+              C: 0,
+              NC: 0,
+              SE: 0,
+              U: 0,
+              NA: 0,
+              review: 0,
+              items: [],
+            });
+          let g = groups.get(key);
+          g[status]++;
+          g.review += Number(stage === "revisao");
+          g.items.push(r);
+          count++;
+        }
+        const values = [];
+        $("sBody").replaceChildren();
+        for (const g of [...groups.values()].sort(
+          (a, b) =>
+            b.items.length - a.items.length ||
+            a.name.localeCompare(b.name, "pt-BR", { numeric: true }),
+        )) {
+          const sum = g.C - g.NC - g.SE;
+          const row = [
+            g.name,
+            g.version,
+            g.items.length,
+            g.C,
+            g.NC,
+            g.SE,
+            g.NA,
+            g.U,
+            g.review,
+            g.C + g.NC + g.SE ? sum : "—",
+            sum - g.U,
+            sum + g.U,
+          ];
+          values.push(row);
+          const tr = el("tr", $("sBody"), null, () => detail(g));
+          tr.tabIndex = 0;
+          tr.onkeydown = (e) => {
+            if (e.key === "Enter") tr.click();
+          };
+          row.forEach((t) => el("td", tr, t));
+        }
+        $("sCount").textContent =
+          fmt(count) + " posições · " + groups.size + " linhas";
+        $("sHelp").textContent =
+          mode === "org"
+            ? "Apenas blocos com nome. Cada versão aparece separadamente."
+            : mode === "block"
+              ? "Inclui blocos sem nome e possíveis formulários vazios."
+              : "Inclui blocos sem nome. Exclui possíveis formulários vazios.";
+        $("sExport").onclick = () => {
+          const quote = (x) =>
+            '"' +
+            String(
+              typeof x === "string" && /^\s*[=+@-]/.test(x) ? "'" + x : x,
+            ).replaceAll('"', '""') +
+            '"';
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(
+            new Blob(
+              [
+                "\uFEFF" +
+                  [header, ...values]
+                    .map((r) => r.map(quote).join(";"))
+                    .join("\r\n"),
+              ],
+              { type: "text/csv" },
+            ),
+          );
+          a.download = "triagem_" + mode + ".csv";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 2500);
+        };
+      }
+      $("sValidated").textContent =
+        "Escala de 108 indicadores · " +
+        A.validated.length +
+        " entidades com blocos completos revisados";
+      el(
+        "p",
+        $("sRows"),
+        "Linhas extraídas dos quadros de NC. Uma ocorrência pode aparecer em vários relatórios.",
+      );
+      for (const [severity, total] of A.severity)
+        el("p", $("sRows"), severity + " · " + fmt(total) + " linhas");
+      for (const r of A.validated)
+        el(
+          "p",
+          $("sFinal"),
+          r[0] + " · " + r[1] + " blocos · " + r[5] + " pontos · " + r[6] + "%",
+        );
+      for (const k of ["sGroup", "sVersion", "sQuery"]) $(k).oninput = paint;
+      paint();
+    }
+    setupScores();
     let historical = false;
     function companies() {
       const h = historical,

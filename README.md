@@ -107,7 +107,7 @@ company_coverage.csv agrega por grafia normalizada, incluindo uma linha residual
 
 ## Análise por organização e escores
 
-O mesmo pipeline gera os novos CSVs na pasta indicada por LATEST e tabelas no DuckDB. O painel HTML mantém a triagem anterior. Use Python 3.12 e os comandos da primeira seção.
+O mesmo pipeline gera os novos CSVs na pasta indicada por LATEST e tabelas no DuckDB. O painel HTML inclui triagem, escores e navegação até o trecho. Use Python 3.12 e os comandos da primeira seção.
 
 1. spatial verifica posição das palavras, alinhamento, ordem e coincidência com o texto, ou uma célula única contendo código e resposta de auditoria. Em gaps.csv, bbox usa pontos PDF na página indicada. A sugestão pode ser parcial na quebra de página. A coluna origin de assessment.csv separa candidatos originais e sugestões.
 2. profiles.csv marca possíveis formulários vazios por nome igual a zero, data ausente e zero textos candidatos. Eles permanecem no inventário. role_hint usa palavras no nome e não confirma a função jurídica. identity_pairs.csv compara grafias no mesmo certificado por inclusão e similaridade de caracteres de pelo menos 94% para chaves com nove ou mais caracteres. Nenhuma fusão automática.
@@ -141,3 +141,24 @@ As regras adicionais buscam a célula à direita do título, distinguem remissõ
 ## Escore documental
 
 criterion_scores.csv atribui SE e −1 uma vez por par bloco e critério quando há zero ou vazio após recuperação. documentary_scores.csv agrega esses pontos por bloco. Texto em análise fica pendente. O saldo parcial não representa a nota final. Os possíveis formulários vazios permanecem sinalizados, sem atribuição a uma empresa pelo simples fato de estarem no mesmo PDF. SE não incrementa a contagem de NCs. No escore por indicador, use SE somente para a exigência individual revisada. Não some as duas escalas.
+
+## Triagem contextual integrada
+
+A execução padrão gera um painel offline e tabelas no DuckDB. Os resultados locais contêm dados dos relatórios. Não envie o painel ou as bases ao Git.
+
+- results.csv registra uma posição por bloco e critério, proposta, regra, trecho, revisão e classificação usada. As regras são locais e determinísticas. Para C exigem tema do critério, expressão de verificação e fonte na mesma frase, sem ressalvas detectadas. NC requer linguagem de constatação com controle de remissões e temporalidade. NA exige expressão explícita. SE vem de zero ou vazio. U indica abstenção, inclusive nos trechos recuperados ainda sem revisão. A cobertura linguística é maior em português. A triagem não verifica cada obrigação do padrão.
+- screen_blocks, screen_companies, screen_criteria e screen_principles separam as versões. Valores unknown e mixed não estabelecem comparabilidade. Os blocos incluem possíveis formulários vazios. As demais visões os excluem. A visão de organizações também exclui nomes desconhecidos. Os nomes são agrupamentos por grafia. As linhas podem conter referências repetidas à mesma auditoria.
+- O saldo parcial é C − NC − SE, com NA fora da escala. Os limites subtraem ou somam o número de U ao saldo. São cenários condicionais às classificações propostas. Não são intervalos de confiança. Uma classificação automática pode mudar após revisão. O percentual completo exige zero pendências e ao menos uma posição aplicável. Não use somas entre grupos de tamanhos diferentes como ranking.
+- nc_summary separa gravidade e escopo dos registros extraídos. Linhas e redações não são eventos únicos. A classificação NC por critério usa outra unidade. Não some as duas fontes.
+- review_groups reúne textos idênticos por versão, critério, origem e motivo para priorizar a revisão. Nenhuma decisão é replicada automaticamente.
+- review_sample seleciona até três posições por proposta e critério em ordem determinística de hash. O arquivo omite o rótulo automático. É uma amostra para inspeção, sem estimativa representativa da precisão. review_metrics e review_check mostram concordância apenas nos itens revisados. Sem revisão, a concordância fica nula.
+
+### Incorporar revisão por critério
+
+Faça uma cópia de review_sample.csv em data/history/revisoes.csv. Para revisar posições adicionais use o mesmo esquema e os identificadores de results.csv. Edite decision (C, NC, NA, SE ou U), reviewer e justification. Use a fonte original para justificar a decisão. Salve em UTF-8, separado por vírgula. Linhas sem revisão são ignoradas. O identificador vincula bloco, critério, origem e texto. Alterações de texto tornam a revisão obsoleta. Uma revisão não pode transformar um zero em cumprimento. Preserve o arquivo acumulado e passe-o em cada execução.
+
+```powershell
+& .\.venv\Scripts\python.exe .\pipeline.py --reviews .\data\history\revisoes.csv --verify-pdfs .\data\external_data\audit_reports
+```
+
+A opção --decisions recebe exclusivamente a revisão por indicador e pode ser combinada com --reviews. Nenhuma proposta de critério é convertida automaticamente em decisão de indicador.

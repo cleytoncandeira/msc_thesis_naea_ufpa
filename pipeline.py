@@ -22,6 +22,7 @@ def main():
         help="Conferir células com zero na pasta dos PDFs originais",
     )
     parser.add_argument("--decisions", type=Path)
+    parser.add_argument("--reviews", type=Path)
     parser.add_argument("--output", type=Path, default=ROOT / "outputs/observatorio")
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
@@ -30,7 +31,12 @@ def main():
         dest / (dest / "LATEST").read_text().strip()
         if args.open
         else build(
-            args.source.resolve(), dest, args.pdfs, args.decisions, args.verify_pdfs
+            args.source.resolve(),
+            dest,
+            args.pdfs,
+            args.decisions,
+            args.verify_pdfs,
+            args.reviews,
         )
     )
     page = folder / "Observatorio_RTRS.html"

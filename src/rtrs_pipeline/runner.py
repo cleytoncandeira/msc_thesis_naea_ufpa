@@ -31,7 +31,7 @@ def sha(p):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def build(source, output, pdfs=None, decisions=None, verify_pdfs=None):
+def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=None):
     output.mkdir(exist_ok=True, parents=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     final = output / stamp
@@ -39,6 +39,8 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None):
     try:
         if decisions:
             shutil.copyfile(decisions, work / "decisions.csv")
+        if reviews:
+            shutil.copyfile(reviews, work / "reviews.csv")
         if pdfs:
             source = output / "extraction" / stamp
             subprocess.run(
@@ -108,6 +110,8 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None):
         }
         if decisions:
             inputs["decisions.csv"] = sha(work / "decisions.csv")
+        if reviews:
+            inputs["reviews.csv"] = sha(work / "reviews.csv")
         manifest = dict(
             run=stamp,
             inputs=inputs,

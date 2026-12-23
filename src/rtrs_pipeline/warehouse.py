@@ -5,7 +5,7 @@ from pathlib import Path
 
 import duckdb
 
-from . import analysis, companies, score_audit
+from . import analysis, companies, score_audit, semantic
 
 TABLES = {
     "blocks": "blocks/blocks",
@@ -278,6 +278,13 @@ def build(root, stamp):
         companies.registry(db, root)
         company_data["versions"] = score_audit.build(db, root)
         analysis.build(db, root)
+        company_data["results"] = semantic.build(db, root)
+        company_data["severity"] = db.execute(
+            "select severity,sum(register_rows) from nc_summary group by 1 order by 2 desc"
+        ).fetchall()
+        company_data["validated"] = db.execute(
+            "select * from entity_scores order by 1"
+        ).fetchall()
         company_data["screen"] = db.sql(
             "select block_id,indicator,criterion_id,marker_page,candidate_mentions,finding_mentions from indicator_screen where candidate_mentions>0 order by block_id,indicator"
         ).fetchall()
