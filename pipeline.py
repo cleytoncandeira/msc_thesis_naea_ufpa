@@ -7,7 +7,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
+from rtrs_pipeline import local_model
 from rtrs_pipeline.runner import build
+
+
+def cleanup(root):
+    def visit(folder):
+        if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
+            return
+        for item in folder.iterdir():
+            if item.is_dir():
+                visit(item)
+        try:
+            folder.rmdir()
+        except OSError:
+            return
+        print("Pasta vazia removida", folder)
+
+    for name in ("scripts", "notebooks", "experiments", "legacy"):
+        visit(root / name)
 
 
 def main():
@@ -23,10 +41,26 @@ def main():
     )
     parser.add_argument("--decisions", type=Path)
     parser.add_argument("--reviews", type=Path)
+    src.add_argument("--cleanup-empty", action="store_true")
+    src.add_argument(
+        "--pilot",
+        type=int,
+        help="Última edição. Zero prepara dados, valor positivo limita chamadas locais",
+    )
     parser.add_argument("--output", type=Path, default=ROOT / "outputs/observatorio")
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     dest = args.output.resolve()
+    if args.cleanup_empty:
+        cleanup(ROOT)
+        return
+    if args.pilot is not None:
+        if args.pilot < 0:
+            parser.error("Limite negativo")
+        folder = dest / (dest / "LATEST").read_text().strip()
+        local_model.run(folder, args.pilot)
+        print(folder)
+        return
     folder = (
         dest / (dest / "LATEST").read_text().strip()
         if args.open

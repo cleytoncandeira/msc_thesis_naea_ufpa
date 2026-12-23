@@ -168,3 +168,15 @@ A opção --decisions recebe exclusivamente a revisão por indicador e pode ser 
 pending em screen_companies contabiliza posições com status U. O critério pode ser conhecido e ter texto sem decisão. pending_summary.csv detalha o motivo, a origem e a pista de versão no acervo completo. version_hint descreve a edição do padrão. scope_hint em register_rows.csv indica a seção do registro (produção, certificação grupal ou cadeia de custódia). severity em nc_summary descreve a gravidade registrada. São dimensões independentes.
 
 audit_registers/scope_trace.csv mostra o escopo anterior, o novo, o método e a referência do cabeçalho por register_id. A busca usa a ordem de leitura do código no texto e cabeçalhos explícitos, com janela máxima de 12 páginas, interrompida por lacunas, seções novas ou encerramento. O mesmo código em contextos divergentes impede a recuperação automática. previous_page indica que a seção começou antes da página da linha. As inferências servem para triagem. Não validam eventos ou escores.
+
+## Piloto local de interpretação de indicadores
+
+Com Python 3.12, use a última edição do pipeline. A opção --pilot 0 prepara crosswalk.csv (108 códigos, dos quais cinco com perguntas de triagem) e model_inputs.csv sem chamar modelo. A fonte é a interpretação nacional brasileira da soja 4.0, páginas 33, 34 e 37. A relação entre 4.5.1 e 5.2 consta da norma. Os demais vínculos são hipóteses de busca temática. As perguntas são resumos para triagem, sujeitos à leitura integral da norma e à confirmação de jurisdição, unidade e período.
+
+Apenas trechos originais de blocos com pista exclusiva 4.0 podem entrar. A chave do bloco impede cruzar documentos e blocos. Um bloco pode abranger várias fazendas e períodos. Verifique o alinhamento na revisão. A proposta não entra no escore. A checagem literal não prova a interpretação.
+
+Com Ollama local em execução, use ollama pull qwen3:8b e depois python pipeline.py --pilot 5. O comando lê a última edição e limita novas chamadas ao servidor local. Repita para avançar em lotes. A opção --pilot 155 cobre até 155 novas chamadas. O cache na edição inclui a identidade do modelo e a requisição na chave. Respostas inválidas ficam em U e podem ser tentadas novamente. model_suggestions.csv contém propostas, justificativas e trechos citados. Compare com decisões independentes por indicador antes de promover qualquer proposta.
+
+## Limpeza
+
+python pipeline.py --cleanup-empty remove apenas diretórios vazios nas árvores scripts, notebooks, experiments e legacy da raiz. Preserva arquivos, links, junções, insumos e resultados. Não use git clean para essa finalidade.
