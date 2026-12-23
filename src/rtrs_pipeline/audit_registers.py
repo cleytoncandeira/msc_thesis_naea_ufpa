@@ -5,6 +5,7 @@ import re
 import zipfile
 from collections import Counter, defaultdict
 
+from . import scope as scope_trace
 from .audit_context import code, digest
 from .audit_events import level
 from .domain import fold
@@ -120,6 +121,8 @@ def main(root):
     index = {
         (x["document_id"], int(x["page"])): x for x in read(src / "register_pages.csv")
     }
+    histories = scope_trace.load(root, {d for d, n in index})
+    audit = []
     records = []
     links = []
     seen = set()
@@ -144,6 +147,7 @@ def main(root):
                 )
             for row in parsed:
                 uid = f"{d}:{n}:{row['table']}:{row['row']}"
+                scope_trace.apply(row, n, histories.get(d, {}), uid, audit)
                 obj = dict(
                     register_id=uid,
                     pdf=meta["pdf"],
@@ -155,6 +159,7 @@ def main(root):
                 if block:
                     for i in row["indicators"].split():
                         lookup[block, i].append(obj)
+    scope_trace.export(out, audit)
     if seen != set(index):
         raise ValueError("Register inventory mismatch")
     candidates = {x["candidate_id"]: x for x in read(src / "candidates.csv")}

@@ -168,6 +168,9 @@ def build(db, root):
         count(*) filter(where decision=proposal) as agreed,
         round(100.0*count(*) filter(where decision=proposal)/nullif(count(decision),0),2) as agreement_pct
         from results group by proposal""")
+    db.execute("""create view pending_summary as
+      select criterion_id,version_hint,reason,origin,count(*) as pending,count(passage) as with_text,
+      count(distinct pdf) as documents from results where status='U' group by all""")
     for name, keys, where in [
         ("screen_blocks", "block_id,pdf,possible_blank,org_key,version_hint", ""),
         (
@@ -205,6 +208,7 @@ def build(db, root):
         "review_groups",
         "review_metrics",
         "nc_summary",
+        "pending_summary",
         "screen_blocks",
         "screen_companies",
         "screen_criteria",

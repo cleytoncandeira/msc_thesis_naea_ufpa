@@ -162,3 +162,9 @@ Faça uma cópia de review_sample.csv em data/history/revisoes.csv. Para revisar
 ```
 
 A opção --decisions recebe exclusivamente a revisão por indicador e pode ser combinada com --reviews. Nenhuma proposta de critério é convertida automaticamente em decisão de indicador.
+
+## Escopo e pendências
+
+pending em screen_companies contabiliza posições com status U. O critério pode ser conhecido e ter texto sem decisão. pending_summary.csv detalha o motivo, a origem e a pista de versão no acervo completo. version_hint descreve a edição do padrão. scope_hint em register_rows.csv indica a seção do registro (produção, certificação grupal ou cadeia de custódia). severity em nc_summary descreve a gravidade registrada. São dimensões independentes.
+
+audit_registers/scope_trace.csv mostra o escopo anterior, o novo, o método e a referência do cabeçalho por register_id. A busca usa a ordem de leitura do código no texto e cabeçalhos explícitos, com janela máxima de 12 páginas, interrompida por lacunas, seções novas ou encerramento. O mesmo código em contextos divergentes impede a recuperação automática. previous_page indica que a seção começou antes da página da linha. As inferências servem para triagem. Não validam eventos ou escores.
