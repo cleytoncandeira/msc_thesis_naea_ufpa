@@ -238,3 +238,11 @@ Comparação com os mesmos dados de referência: as 1.614 linhas ficaram em 1.40
 ### Painel local de não conformidades
 
 A etapa 11 e `python pipeline.py --nc-history` geram nc_history/Observatorio_NC_RTRS.html. Abra o arquivo diretamente no navegador. Ele contém os textos e metadados locais. Filtros, busca e exportação funcionam sem servidor. Clique no número de fontes para ver as páginas, transcrições e ações relatadas. O CSV exportado traz uma linha por grupo selecionado. A busca considera todos os campos do grupo, inclusive os documentos de origem. Os gráficos mostram contagens de grupos e não taxas. O painel não abre os PDFs originais.
+
+### Recuperação de nomes de fazendas
+
+A etapa 11 gera identity_trace.csv por source_id. Preserva o cabeçalho original, a proposta, a regra e os motivos de revisão. O formato Fazenda seguido por dois pontos agora é aceito mesmo sem número. Uma menção literal única com padrões restritos de contexto pode sugerir uma fazenda em produção. Essas propostas (finding_review) nunca unem linhas de documentos diferentes. Nas linhas de produção sem cabeçalho, adjacent_headings relaciona pistas em tabelas das páginas imediatamente vizinhas do mesmo bloco e PDF. Não atribui a propriedade por proximidade. collective_scope indica que a necessidade de uma chave individual deve ser revista. A coluna resolution segue a definição estrita anterior.
+
+Opcionalmente rode `python pipeline.py --identity-pilot 14` com Qwen local. O parâmetro limita novas chamadas. O modelo avalia somente o papel das menções literais. A saída identity_suggestions.csv permanece separada e não altera eventos ou escores. As respostas são reutilizadas por modelo e pedido. Reexecute após atualizar a base antes de usar sugestões antigas.
+
+Na referência, 45 cabeçalhos foram recuperados. Das 14 propostas por menção, 11 permitiram formar chave provisória e três continuaram sem organização. O total incompleto caiu de 981 para 925. Das 56 saídas dessa categoria, 48 foram para fonte única e oito para revisão de repetição interna. Permanecem 1.614 linhas de origem e 1.409 agrupamentos. O número de chaves candidatas de fazendas passou de 149 para 156. Não houve validação independente ou alteração dos escores.

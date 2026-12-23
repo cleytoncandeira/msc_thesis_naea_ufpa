@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
-from rtrs_pipeline import local_model
+from rtrs_pipeline import identity_review, local_model
 from rtrs_pipeline.runner import build, nc_history
 
 
@@ -46,6 +46,11 @@ def main():
     )
     parser.add_argument("--decisions", type=Path)
     parser.add_argument("--reviews", type=Path)
+    src.add_argument(
+        "--identity-pilot",
+        type=int,
+        help="Revisar menções de fazendas via Ollama local",
+    )
     src.add_argument("--cleanup-empty", action="store_true")
     src.add_argument(
         "--pilot",
@@ -58,6 +63,14 @@ def main():
     dest = args.output.resolve()
     if args.cleanup_empty:
         cleanup(ROOT)
+        return
+    if args.identity_pilot is not None:
+        if args.identity_pilot < 0:
+            parser.error("Limite negativo")
+        folder = dest / (dest / "LATEST").read_text().strip()
+        out = nc_history.build(folder)
+        identity_review.run(out, args.identity_pilot)
+        print(out)
         return
     if args.nc_history:
         folder = dest / (dest / "LATEST").read_text().strip()

@@ -29,7 +29,7 @@ def year_hint(text):
 
 
 def farm_name(text):
-    value = re.sub(r"^fazenda\s*\d+\s*[:–-]\s*", "", norm(text))
+    value = re.sub(r"^fazenda\s*(?:\d+\s*[:–-]|:)\s*", "", norm(text))
     value = re.sub(r"^fazenda\s+", "", value)
     if (
         not re.search("[a-z]", value)
@@ -40,6 +40,26 @@ def farm_name(text):
     ):
         return ""
     return value
+
+
+def recover_farm(row):
+    heading = row["farm_hint"]
+    if heading:
+        return heading, "heading" if farm_name(heading) else "review_heading"
+    if row["scope_hint"] != "production":
+        return "", "not_individual"
+    text = row["finding"]
+    if len(re.findall(r"\bfazendas?\b", text, re.IGNORECASE)) != 1:
+        return "", "review"
+    match = re.search(
+        r"\bFazenda [A-ZÁÉÍÓÚÂÊÔÃÕÇ][a-záéíóúâêôãõçü]{2,}(?=,| ainda | frequentam | desta forma | e desta )",
+        text,
+    )
+    if match and not re.search(
+        r"\b(?:outra|exceto|vizinha|terceira|fora da)\b", norm(text)
+    ):
+        return match[0], "finding_review"
+    return "", "review"
 
 
 def resolve(rows):
@@ -62,7 +82,9 @@ def resolve(rows):
             in ("associacao_observada", "sem_codigo_padronizado")
             else ""
         )
-        farm = farm_name(r["farm_hint"])
+        heading, method = recover_farm(r)
+        r = {**r, "farm_hint": heading, "farm_method": method}
+        farm = farm_name(heading)
         unit = token(company, farm) if company and farm else ""
         period = norm(r["date_hint"])
         year = year_hint(period)
@@ -96,7 +118,7 @@ def resolve(rows):
                 r["text_id"],
                 norm(r["action_or_evidence"]),
             )
-            if eligible
+            if eligible and method != "finding_review"
             else token(uid)
         )
         groups[fingerprint].append((r, company, unit, audit, year, context, series))
@@ -117,6 +139,7 @@ def resolve(rows):
                     "year_hint": year,
                     "organization_hint": r["organization_hint"],
                     "farm_hint": r["farm_hint"],
+                    "farm_method": r["farm_method"],
                     "date_hint": r["date_hint"],
                     "certificate_hint": r["certificate_hint"],
                     "scope_hint": r["scope_hint"],
@@ -158,6 +181,7 @@ def resolve(rows):
 
 def export(folder, rows):
     events, bridge = resolve(rows)
+    audit_sources(folder, rows, events, bridge)
     write(
         folder / "events.csv",
         events,
@@ -169,6 +193,7 @@ def export(folder, rows):
             "year_hint",
             "organization_hint",
             "farm_hint",
+            "farm_method",
             "date_hint",
             "certificate_hint",
             "scope_hint",
@@ -271,5 +296,84 @@ def export(folder, rows):
             "table_rows",
             "candidate_groups",
             "missing_farm",
+        ],
+    )
+
+
+def audit_sources(folder, rows, events, bridge):
+    by_id = {x["event_id"]: x for x in events}
+    mapped = {x["source_id"]: by_id[x["event_id"]] for x in bridge}
+    pages = defaultdict(list)
+    for r in rows:
+        if (
+            r["source"] == "table"
+            and r["block_hint"]
+            and r["scope_hint"] == "production"
+        ):
+            pages[r["document_id"], r["block_hint"], int(r["page"])].append(r)
+    ledger = []
+    for r in rows:
+        if r["source"] != "table":
+            continue
+        e = mapped[r["source_id"]]
+        before, method = recover_farm(r)
+        nearby = []
+        if r["scope_hint"] == "production" and not before and r["block_hint"]:
+            for offset in (-1, 1):
+                page = int(r["page"]) + offset
+                group = pages.get((r["document_id"], r["block_hint"], page), [])
+                for hint in sorted(
+                    {x["farm_hint"] for x in group if farm_name(x["farm_hint"])}
+                ):
+                    nearby.append(f"p. {page} — {hint}")
+        flags = []
+        if not e["company_id"]:
+            flags.append("organization")
+        if not e["year_hint"]:
+            flags.append("period")
+        if r["scope_hint"] == "unknown":
+            flags.append("scope")
+        elif r["scope_hint"] == "production" and not farm_name(before):
+            flags.append("farm")
+        elif r["scope_hint"] in ("group", "custody"):
+            flags.append("collective_scope")
+        if method == "finding_review":
+            flags.append("check_finding")
+        if e["alternative_names"]:
+            flags.append("alternative_names")
+        ledger.append(
+            {
+                "source_id": r["source_id"],
+                "event_id": e["event_id"],
+                "pdf": r["pdf"],
+                "page": r["page"],
+                "scope": r["scope_hint"],
+                "organization": r["organization_hint"],
+                "date": r["date_hint"],
+                "raw_heading": r["farm_hint"],
+                "farm_candidate": before,
+                "method": method,
+                "adjacent_headings": " | ".join(nearby),
+                "review_flags": " ".join(flags),
+                "finding": r["finding"],
+            }
+        )
+    write(
+        folder / "identity_trace.csv",
+        ledger,
+        [
+            "source_id",
+            "event_id",
+            "pdf",
+            "page",
+            "scope",
+            "organization",
+            "date",
+            "raw_heading",
+            "farm_candidate",
+            "method",
+            "adjacent_headings",
+            "review_flags",
+            "finding",
         ],
     )

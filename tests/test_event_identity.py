@@ -52,3 +52,52 @@ class Tests(unittest.TestCase):
         self.assertEqual(events[0]["recurrence"], "review_multiple_years")
         self.assertEqual(year_hint("31/02/2023"), "")
         self.assertEqual(year_hint("2020 e 2021"), "")
+
+    def test_heading_and_finding(self):
+        from rtrs_pipeline.event_identity import farm_name, recover_farm
+
+        self.assertEqual(farm_name("Fazenda: Fazenda Gamada"), "gamada")
+        self.assertFalse(farm_name("Fazenda: Santo e Sul"))
+        x = row(1, farm_hint="", finding="Na Fazenda Dama ainda existem lacunas.")
+        self.assertEqual(recover_farm(x), ("Fazenda Dama", "finding_review"))
+        self.assertFalse(recover_farm(dict(x, scope_hint="group"))[0])
+        self.assertFalse(
+            recover_farm(dict(x, finding="Fazenda Dama e Fazenda Damo"))[0]
+        )
+        self.assertEqual(
+            len(resolve([x, dict(x, source_id="2", document_id="2")])[0]), 2
+        )
+
+    def test_identity_cache(self):
+        import tempfile
+        from unittest.mock import patch
+
+        from rtrs_pipeline import identity_review as ir
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            r = {
+                "method": "finding_review",
+                "farm_candidate": "Fazenda A",
+                "finding": "Fazenda A",
+                "pdf": "test",
+            }
+            ir.write(path / "identity_trace.csv", [r], list(r))
+            with (
+                patch.object(
+                    ir.local_model,
+                    "api",
+                    return_value={"models": [{"name": "qwen3:8b", "digest": "test"}]},
+                ),
+                patch.object(
+                    ir.local_model,
+                    "chat",
+                    return_value={"message": {"content": '{"role":"incerto"}'}},
+                ) as chat,
+            ):
+                ir.run(path, 1)
+                ir.run(path, 1)
+                self.assertEqual(chat.call_count, 1)
+                self.assertEqual(
+                    ir.read(path / "identity_suggestions.csv")[0]["role"], "incerto"
+                )

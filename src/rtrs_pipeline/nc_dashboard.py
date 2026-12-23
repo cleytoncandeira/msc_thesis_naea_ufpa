@@ -18,9 +18,17 @@ def render(folder):
         for x in read(folder / "sources.csv")
         if x["source"] == "table"
     }
+    traces = (
+        {r["source_id"]: r for r in read(folder / "identity_trace.csv")}
+        if (folder / "identity_trace.csv").exists()
+        else {}
+    )
     for ref in read(folder / "event_sources.csv"):
         row = sources.pop(ref["source_id"])
-        by_id[ref["event_id"]]["refs"].append(
+        event = by_id[ref["event_id"]]
+        trace = traces.get(ref["source_id"], {})
+        event.setdefault("adjacent", []).append(trace.get("adjacent_headings", ""))
+        event["refs"].append(
             [
                 row[k]
                 for k in (
