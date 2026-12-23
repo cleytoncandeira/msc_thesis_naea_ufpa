@@ -79,6 +79,44 @@ class Pilot(unittest.TestCase):
                 self.assertEqual(len(lm.read(root / "model_conditions.csv")), 9)
                 self.assertEqual(len(lm.read(root / "pilot_audit.csv")), 2)
 
+    def test_timeout_resume(self):
+        attempts = []
+
+        def fake(path, payload=None):
+            if path == "tags":
+                return {"models": [{"name": "qwen3:8b", "digest": "same"}]}
+            keys = payload["format"]["required"]
+            attempts.append(keys[0])
+            if len(attempts) <= 2:
+                raise TimeoutError("timed out")
+            return {
+                "message": {
+                    "content": json.dumps(
+                        {
+                            k: {"resposta": "incerto", "principal": [], "cruzada": []}
+                            for k in keys
+                        }
+                    )
+                }
+            }
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(lm, "api", side_effect=fake),
+        ):
+            root = Path(tmp)
+            lm.write(root / "results.csv", [self.row], list(self.row))
+            lm.run(root, 2)
+            rows = lm.read(root / "model_suggestions.csv")
+            self.assertEqual(rows[0]["control"], "erro_tecnico")
+            self.assertEqual(rows[0]["status"], "U")
+            self.assertEqual(rows[1]["indicator"], "4.5.2")
+            self.assertEqual(len(lm.read(root / "model_conditions.csv")), 5)
+            lm.run(root, 1)
+            self.assertEqual(attempts, ["mapa", "mapa", "plano", "mapa"])
+            self.assertEqual(len(lm.read(root / "model_conditions.csv")), 9)
+            self.assertEqual(len(list((root / "model_cache").glob("*.json"))), 2)
+
     def assess(self, code, text, vote="sim", direct=True):
         row = dict(self.row, criterion_id=code.rsplit(".", 1)[0], passage=text)
         packet = next(p for p in lm.packets([row]) if p["indicator"] == code)

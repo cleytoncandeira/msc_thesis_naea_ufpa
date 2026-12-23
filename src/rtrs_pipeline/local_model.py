@@ -374,6 +374,18 @@ def api(route, payload=None):
         conn.close()
 
 
+def chat(req):
+    for attempt in (1, 2):
+        try:
+            return api("chat", req)
+        except (OSError, http.client.HTTPException) as exc:
+            if attempt == 2:
+                raise ValueError(
+                    f"Ollama após 2 tentativas ({type(exc).__name__}) {exc}"
+                ) from exc
+            print(f"Ollama {type(exc).__name__}, repetindo uma vez", flush=True)
+
+
 def run(folder, limit):
     tasks = list(packets(read(folder / "results.csv")))
     if not tasks:
@@ -446,7 +458,7 @@ def run(folder, limit):
                     raise ValueError("Contexto longo")
                 calls += 1
                 print(f"Ollama {calls}/{limit} {p['pdf']} {p['indicator']}", flush=True)
-                data = api("chat", req)
+                data = chat(req)
                 if data.get("done_reason") == "length":
                     raise ValueError("Resposta truncada")
                 selected = json.loads(data["message"]["content"])
@@ -456,6 +468,7 @@ def run(folder, limit):
                 os.replace(tmp, f)
             details.extend(dict(row, key=fingerprint) for row in rows)
         except (ValueError, KeyError, TypeError) as exc:
+            print(f"Erro técnico {p['pdf']} {p['indicator']} — {exc}", flush=True)
             evaluated = failure(exc)
         out.append(
             dict(
@@ -502,3 +515,7 @@ def run(folder, limit):
             ],
         )
         os.replace(tmp, dest)
+        errors = sum(row["control"] == "erro_tecnico" for row in out)
+        print(
+            f"Registros {len(out)}/{len(tasks)} | erros técnicos {errors} | condições {len(details)}"
+        )
