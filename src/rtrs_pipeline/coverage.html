@@ -1,0 +1,28 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Observatório RTRS · Cobertura</title>
+<style>
+body{margin:4vw auto;width:92%;max-width:1240px;color:#182e32;background:#faf9f4;font:16px/1.5 system-ui}h1{font:normal clamp(32px,5vw,62px) Georgia;margin:14px 0}b{color:#006451;letter-spacing:.1em;font-size:13px}section,nav{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0}section{border-block:1px solid #8ba39a;padding:20px 0;justify-content:space-between}strong{display:block;font:36px Georgia;color:#006451}p{max-width:940px}input,button,select{padding:10px;border:1px solid #a3b6b0;border-radius:4px;background:white;font:inherit;max-width:100%}input{flex:1}button{background:#005c4c;color:white;cursor:pointer}button:disabled{opacity:.45}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}th,td{padding:10px;vertical-align:top;border-bottom:1px solid #ced8d3}th{background:#e1eae4}td{min-width:65px;overflow-wrap:anywhere}td:last-child{min-width:175px}article{overflow:auto}aside{display:flex;align-items:center;gap:15px;margin:12px 0}#help{color:#795018}
+</style>
+<b>OBSERVATÓRIO RTRS &nbsp; / &nbsp; ACERVO DOCUMENTAL</b><h1>Cobertura dos relatórios</h1>
+<section id="stats"></section><p id="intro"></p>
+<nav><select aria-label="Tabela" id="mode"><option>Indicadores</option><option>Blocos pendentes</option><option>Organizações</option><option>Sem evidência</option><option>Inventário</option><option>Busca exploratória</option></select><select id="edition" aria-label="Versão"></select><select id="kind" aria-label="Categoria"></select><input id="query" placeholder="Buscar texto, código ou PDF" aria-label="Busca"></nav>
+<p id="help"></p><aside><button id="prev">←</button><span id="total"></span><button id="next">→</button></aside><article><table id="grid"></table></article>
+<script>
+const [m,v,s,o,z,d,e]=/*DATA*/;
+const el=id=>document.getElementById(id),num=n=>n.toLocaleString('pt-BR'),sum=Object.values(m.screened_blocks).reduce((a,b)=>a+b,0);
+for(let [n,label] of [[m.documents,'PDFs conferidos'],[m.pages,'páginas'],[m.positions,'posições de critério'],[sum+' / '+m.blocks,'blocos em triagem por indicador'],[m.indicator_positions,'posições de indicador']]){
+let a=document.createElement('div'),b=document.createElement('strong');b.textContent=num(n);a.append(b,label);el('stats').append(a)}
+el('intro').textContent='A busca encontrou '+num(m.signals.codigo||0)+' referências a códigos e '+num(m.signals.tema||0)+' coincidências temáticas. Uma frase negativa também pode aparecer nos resultados. A acurácia ainda não foi medida.';
+const sets=[
+[s,'version indicator topic signal pdf page quote','Versão|Indicador|Tema|Sinal|PDF|Pág. inicial|Trecho candidato','signal','A página indica o início do critério. Consulte o trecho no relatório antes de atribuir cumprimento.'],
+[v.filter(r=>r.route!='screen'),'pdf start end version route pdf_evidence','PDF|De|Até|Versão|Motivo|Referência encontrada','route','A janela de páginas foi usada para localizar a norma. Há dúvidas sobre versão ou país e possíveis formulários vazios.'],
+[o,'org_key review version route blocks positions C NC U NA SE penalty_SE','Nome normalizado|Vínculo|Norma|Rota|Blocos|Posições|C|NC|U|NA|SE|Pontos SE','review','Contagem por vínculo e versão. Nome em branco agrega registros sem identidade segura. C e NC são rótulos de origem, U indica indeterminação, NA indica não aplicável e SE indica ausência de evidência.'],
+[z,'pdf page version criterion route','PDF|Pág. inicial|Versão|Critério|Rota','route','Cada posição SE recebe −1 no critério. O desconto não se multiplica pelos indicadores.'],
+[d,'pdf pages blocks scope document_id','PDF|Páginas|Blocos|Escopo|Identificador','scope','Um arquivo pode conter vários blocos. Filtre o escopo para localizar documentos sem bloco.'],
+[e,'pdf page version_hint search_catalog topic quote','PDF|Pág. inicial|Versão sugerida|Catálogo de busca|Tema|Trecho exploratório','route','Busca nos blocos com norma ou país pendente. Os dois catálogos podem recuperar o mesmo trecho. Não atribua a norma nem some ocorrências.']];
+let idx=0,data,cols,rows;
+const key=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function display(){let n=rows.length;el('prev').disabled=!idx;el('next').disabled=idx+25>=n;el('total').textContent=(n?num(idx+1)+'–'+num(Math.min(n,idx+25)):0)+' de '+num(n);let g=el('grid');g.replaceChildren();let h=g.insertRow();for(let t of data[2].split('|')){let th=document.createElement('th');th.textContent=t;h.append(th)}for(let r of rows.slice(idx,idx+25)){let tr=g.insertRow();for(let c of cols)tr.insertCell().textContent=r[c]||'—'}}
+function filter(){let q=key(el('query').value.trim());idx=0;rows=data[0].filter(r=>(!el('edition').value||r.version==el('edition').value)&&(!el('kind').value||r[data[3]]==el('kind').value)&&(!q||cols.some(c=>key(r[c]).includes(q))));display()}
+function init(){data=sets[el('mode').selectedIndex];cols=data[1].split(' ');el('query').value='';el('help').textContent=data[4];for(let [id,k,label] of [['edition','version','Versões'],['kind',data[3],'Categorias']]){let a=el(id);a.replaceChildren(new Option(label,''));for(let t of new Set(data[0].map(r=>r[k]).filter(Boolean)))a.add(new Option(t,t));a.hidden=a.length<2}filter()}
+el('mode').onchange=init;el('prev').onclick=()=>{idx-=25;display()};el('next').onclick=()=>{idx+=25;display()};for(let id of ['query','kind','edition'])el(id).oninput=filter;init()
+</script></html>

@@ -263,3 +263,16 @@ Use `python pipeline.py --nc-history --verify-pdfs .\data\external_data\audit_re
 - Conferencia_RTRS.html incorpora as páginas dos relatórios locais e destaca as linhas examinadas. Preserve o arquivo em ambiente privado. A galeria ordena primeiro as pendências. A indicação de suporte geométrico não confirma autoria, identidade da fazenda ou encerramento. Nenhuma decisão é gravada nos eventos.
 
 A execução de referência confirmou o hash dos 26 PDFs e examinou 87 pares. Houve suporte geométrico em 84 pares (202 linhas). Um par apresentou conflito de nomes (cinco linhas) e dois ficaram abaixo do limiar de borda (duas linhas). As 209 linhas continuam candidatas e não alteram o total de identificações incompletas.
+
+## Cobertura completa da edição local
+
+Execute `python pipeline.py --all` depois de gerar a edição do Observatório. O comando usa LATEST e busca os originais em data/external_data/audit_reports. Use `--verify-pdfs PASTA` para outro diretório. Não exige Ollama. Recalcula nc_history e full_review na edição atual. Abra full_review/Observatorio_Cobertura_RTRS.html. Resultados e nomes ficam locais.
+
+A conferência exige os hashes do inventário, os blocos de norm_scope e exatamente uma posição por bloco e critério. Erro interrompe a execução. Descarte saídas parciais da execução interrompida. A janela em versions.csv vai do fim do bloco anterior até o início do atual. A menção a versões diferentes exige revisão. A localização nacional é heurística. A coluna page de signals.csv aponta para o início do critério, não necessariamente para a frase.
+
+- documents e positions preservam o inventário e os rótulos originais. SE vale −1 apenas no critério. U é indeterminado. NC permanece separado de SE.
+- topics registra padrões, página e endereço da norma por versão. signals e topic_summary mostram referências numéricas ou dois padrões na mesma frase do critério. O código tem precedência. Negações também podem satisfazer a busca. Um sinal não valida cumprimento e a falta dele não gera NC.
+- exploratory usa os dois catálogos como vocabulário em blocos com versão ou país pendente. Ignora o código numérico. A chave de pesquisa não atribui norma ao bloco. Há repetições entre catálogos. Não agregar a signals.
+- organization_coverage agrupa nomes normalizados por situação cadastral, versão e rota. Chave vazia agrega pendências, sem constituir empresa. Contagens são de posições, sem deduplicar auditorias. identity_coverage mantém cada fonte de evento e registra propostas de fazenda sem alterar eventos.
+- Na edição de 217 documentos, continuam 435 blocos e 12.180 posições, incluindo 87 SE. A releitura reduziu versões desconhecidas de 267 a 25. A busca por edição abrange 355 blocos, a exploratória cobre 77 e três possíveis formulários vazios ficam separados. As 1.614 fontes vinculadas aos eventos são preservadas. Não reutilize os rótulos do piloto quando a versão agora for mista.
+- Para reproduzir os testes use `python -m unittest discover -s tests`. A validação de acurácia exige uma referência independente. Não use esta triagem para ranquear empresas.

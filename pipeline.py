@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 from rtrs_pipeline import identity_review, local_model
-from rtrs_pipeline.runner import build, nc_history, page_verify
+from rtrs_pipeline.runner import build, nc_history, page_verify, run_all
 
 
 def cleanup(root):
@@ -39,6 +39,9 @@ def main():
         help="Reconciliar NC da última edição sem extrair PDFs",
     )
     src.add_argument("--open", action="store_true")
+    src.add_argument(
+        "--all", action="store_true", help="Conferir a última edição e os originais"
+    )
     parser.add_argument(
         "--verify-pdfs",
         type=Path,
@@ -61,6 +64,14 @@ def main():
     parser.add_argument("--no-browser", action="store_true")
     args = parser.parse_args()
     dest = args.output.resolve()
+    if args.all:
+        folder = dest / (dest / "LATEST").read_text().strip()
+        print(
+            run_all(
+                folder, args.verify_pdfs or ROOT / "data/external_data/audit_reports"
+            )
+        )
+        return
     if args.cleanup_empty:
         cleanup(ROOT)
         return

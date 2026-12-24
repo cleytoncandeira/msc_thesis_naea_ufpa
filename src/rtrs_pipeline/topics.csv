@@ -1,0 +1,215 @@
+version;indicator;page;topic;pattern_a;pattern_b
+4.0;1.1.1;6;Conhecimento jurídico;legisla|leis|legal|laws;conhec|atualiz|acesso|knowledge
+4.0;1.1.2;6;Atendimento legal;legisla|leis|legal|laws;cumpr|atend|conform|compli
+4.0;1.1.3;7;Integridade;corrup|extors|peculato|suborno;combat|politica|proib|denunc|etica
+4.0;1.2.1;9;Direito de ocupação;terra|imovel|propriedade|land;matricula|titulo|posse|arrend|escritura|contrato
+4.0;1.3.1;9;Diagnóstico para melhorias;aspectos|impactos|diagnostico;melhor|mejor|improv
+4.0;1.3.2;9;Métricas de melhoria;indicador|metrica|indicator;monitor|acompanha|meta
+4.0;1.3.3;9;Revisão dos resultados;resultado|monitor;analis|acao|corret|ajuste
+4.0;2.1.1;12;Coerção laboral;trabalh|trabaj|labor;escrav|forcad|compulsor|trafic|forced
+4.0;2.1.2;12;Retenção de documentos;document|identidade|carteira;reten|retid|reter|devol|guarda
+4.0;2.1.3;12;Trabalho de familiares;conjuge|familia|filhos|esposa;obrig|voluntar|contrat
+4.0;2.1.4;13;Risco para menores;menor|adolescent|18 anos;perig|risco|insalubr|noturno
+4.0;2.1.5;13;Idade de admissão;infantil|menor|crianca|aprendiz;idade|anos|contrat|admiss
+4.0;2.1.6;13;Escolarização;filhos|crianca|dependente;escola|educacao|ensino|frequencia
+4.0;2.1.7;13;Política antidiscriminatória;discrimina|preconceito;politica|codigo|conduta
+4.0;2.1.8;14;Equidade na remuneração;salari|remunera;igual|mesm|equival|genero
+4.0;2.1.9;14;Abusos no trabalho;assedio|abuso|coercao|punicao|opressao;trabalh|funcionar|colaborador
+4.0;2.1.10;14;Canal de proteção;denunc|reclam|queixa;canal|anonim|sigilo|retalia
+4.0;2.2.1;15;Acordo compreensível;contrato|acordo;escrit|assin|idioma|compreen
+4.0;2.2.2;15;Condições de emprego;contrato|convencao|acordo|legislacao;salario|jornada|beneficio|condicoes
+4.0;2.2.3;15;Capacitação trabalhista;trein|capacit|instruc;direito|seguranca|saude
+4.0;2.3.1;16;Conhecimento preventivo;seguranca|saude;conhec|trein|entrevista
+4.0;2.3.2;17;Gestão dos riscos;risco|perigo|pgr|ppra;identific|procedimento|controle|preven
+4.0;2.3.3;17;Aptidão para tarefas críticas;perig|risco|maquina|agrotoxico|pcmso;capacita|trein|aptidao|apto|habilita
+4.0;2.3.4;17;Proteção individual;\bepis?\b|protecao individual;entrega|fornec|uso|utiliza
+4.0;2.3.5;17;Fiscalização da segurança;seguranca|\bepis?\b;verifica|fiscaliza|supervis|inspec
+4.0;2.3.6;17;Resposta a emergências;acidente|emergencia;plano|procedimento|instruc|simulado
+4.0;2.3.7;18;Assistência imediata;socorros|atendimento medico;kit|acesso|dispon|trein
+4.0;2.3.8;18;Conservação de equipamentos;maquina|equipamento|veiculo;manutencao|revisao
+4.0;2.4.1;18;Liberdade associativa;sindica|associa;livre|liberdade|filiacao|direito
+4.0;2.4.2;18;Atuação de representantes;representante|sindica;imped|interfer|retalia|funcionamento
+4.0;2.4.3;18;Negociação sindical;negocia|convencao|acordo;coletiv
+4.0;2.4.4;18;Contato externo;extern|sindica|ong;intera|contato|horario|comunica
+4.0;2.5.1;18;Piso remuneratório;salario|remunera;minim|piso|convencao|legislacao
+4.0;2.5.2;18;Descontos disciplinares;desconto|deducao|deducoes;disciplin|punicao|salar
+4.0;2.5.3;19;Limites da jornada;jornada|horas;seman|limite|44|48
+4.0;2.5.4;19;Exceções à jornada;horas extras|extraordinari;exce|adicional|limite|acordo
+4.0;2.5.5;19;Controle de horários;ponto|horas|jornada;registro|controle|cartao|cartoes
+4.0;2.5.6;19;Voluntariedade e pagamento;horas extras|extraordinari;voluntar|paga|remunera|holerite
+4.0;2.5.7;19;Direitos maternos;maternidade|gestante|lactante;licenca|direito|protecao
+4.0;2.5.8;19;Remuneração por resultado;produtividade|por producao|por resultado;salario|pagamento|remunera
+4.0;2.5.9;20;Água e condições de habitação;agua|moradia|alojamento;potavel|potabilidade|sanitari|habitacao
+4.0;3.1.1;22;Diálogo comunitário;comunicacao|dialogo;canal|registro|document
+4.0;3.1.2;23;Divulgação de canais;comunidade|vizinh;inform|divulg|comunica
+4.0;3.2.1;24;Disputa fundiária;disputa|conflito;terra|posse|uso
+4.0;3.2.2;24;Renúncia de direitos;tradicion|terra;consentimento|compensa|renuncia
+4.0;3.2.3;24;Respeito sociocultural;indigen|tradicion|quilomb;direito|cultura|costume
+4.0;3.2.4;25;Sítios de interesse coletivo;local|area|sitio;religios|cultural|sagrad|ecologic
+4.0;3.3.1;25;Registro de queixas;reclam|queixa;registro|document|arquivo
+4.0;3.3.2;25;Tratamento de queixas;reclam|queixa;prazo|respond|resposta|tratativ|solucao
+4.0;3.4.1;25;Recrutamento local;vaga|emprego;local|divulga|comunidade
+4.0;3.4.2;25;Formação comunitária;formacao|curso|trein|capacit;local|comunidade|parceria
+4.0;3.4.3;26;Fornecedores locais;fornecedor|servico|compra;local|regiao|comunidade
+4.0;4.1.1;28;Avaliação inicial e expansão;avaliacao|diagnostico;socioambiental|ambiental|social
+4.0;4.1.2;28;Qualificação do avaliador;avaliacao|diagnostico;profissional|experien|trein|qualifica
+4.0;4.1.3;28;Abrangência e transparência;avaliacao|diagnostico;abrang|transparent|participa|consulta
+4.0;4.1.4;28;Mitigação dos impactos;impacto|risco;mitiga|minimiza|plano|medidas
+4.0;4.1.5;29;Acesso ao resumo;relatorio|resumo;dispon|solicit|public
+4.0;4.2.1;29;Uso de fogo;queima|fogo;residuo|intencion|autoriz|proib
+4.0;4.2.2;29;Destinação de resíduos;residuo|lixo;armazen|descarte|destina|coleta
+4.0;4.2.3;30;Prevenção de vazamentos;oleo|combustivel|poluente|diesel;conten|vazamento|derram|impermeab
+4.0;4.2.4;30;Recuperação de materiais;recicla|reuso|reutiliza;material|residuo|embalagem|coleta
+4.0;4.2.5;30;Planejamento de resíduos;residuo|lixo;plano|gestao|gerenciamento
+4.0;4.3.1;31;Inventário de combustível;combustivel|diesel|fosseis;registro|consumo|volume|litros
+4.0;4.3.2;32;Aumento de intensidade;combustivel|diesel;justifica|aumento|intensidade
+4.0;4.3.3;32;Carbono no solo;materia organica|carbono;solo|monitor|analise
+4.0;4.3.4;32;Sequestro de carbono;carbono|sequestro;plantio|aumento|oportunidade
+4.0;4.4.1;32;Conversão e proteção desde 2009;conversao|desmat|supressao|abertura;2009|categoria|floresta|mapa
+4.0;4.4.2;33;Conversão de áreas naturais desde 2016;conversao|desmat|supressao|abertura;2016|naturais|nativa
+4.0;4.5.1;33;Cartografia da unidade;mapa|cartograf;vegetacao|producao|agua
+4.0;4.5.2;33;Plano de conservação;plano|programa;fauna|flora|silvestre
+4.0;4.5.3;34;Espécies sob ameaça;especie|fauna;ameac|rara|coleta|caca
+4.0;4.5.4;34;Baixa cobertura nativa;vegetacao nativa|10%;conserva|restaura|promov
+4.0;5.1.1;36;Recarga e escoamento;aquifero|escoamento;recarga|infiltra|conserva
+4.0;5.1.2;36;Risco hídrico;agua|hidric;plano|monitor|mitiga
+4.0;5.1.3;36;Resposta à contaminação;agua|subterranea|superficial;contamina|poluicao
+4.0;5.1.4;36;Procedimentos de irrigação;irrigacao|pivo;procedimento|document|aplicacao
+4.0;5.1.5;37;Usos e volumes hídricos;agua|hidric;uso|volume|consumo|monitor
+4.0;5.2.1;37;Rede hídrica e margens;agua|rios|nascente;mapa|mapea|ciliar
+4.0;5.2.2;37;Recomposição ciliar;ciliar|margem|margens;recuper|remocao|retirada|regener
+4.0;5.2.3;38;Conservação de áreas úmidas;umida|banhado;drenagem|drenad|nativa
+4.0;5.3.1;38;Amostragem de solo;solo;amostra|monitor|analise
+4.0;5.3.2;39;Conservação do solo;solo;pratica|tecnica|conserva|qualidade
+4.0;5.3.3;39;Controle erosivo;erosao|erosiv;controle|tecnica|terraco|curva
+4.0;5.3.4;40;Alternância de culturas;rotacao|sucessao;cultura|plano|soja
+4.0;5.4.1;40;Manejo integrado;\bmic\b|manejo integrado;plano|prevencao|implementa
+4.0;5.4.2;40;Redução do risco químico;fitossanitario|agroquimico|agrotoxico;reducao|meta|risco
+4.0;5.4.3;41;Procedência dos insumos;produto|agroquimico;original|genuino|registro|procedencia
+4.0;5.4.4;41;Prescrição e uso;agroquimico|defensivo|agrotoxico;receita|recomendacao|legal|agronom
+4.0;5.4.5;41;Monitoramento fitossanitário;praga|doenca|daninha|predador;monitor|registro|controle
+4.0;5.5.1;42;Rastreio das aplicações;agroquimico|defensivo|aplicacao;registro|planilha|dose|produto
+4.0;5.5.2;42;Embalagens e resíduos;embalagem|recipiente;lavagem|devolucao|descarte|armazen
+4.0;5.5.3;43;Logística de agroquímicos;agroquimico|produto quimico|defensivo;transporte|armazen|deposito
+4.0;5.5.4;43;Reentrada em áreas tratadas;reentrada|reentrar|sinalizacao;prazo|intervalo|placa|area
+4.0;5.5.5;44;Adubação orientada;fertilizante|adubo;recomendacao|analise|agronom
+4.0;5.6.1;44;Substâncias restritas;estocolmo|roterda|rotterdam;produto|uso|agroquimico
+4.0;5.6.2;44;Impacto dos métodos de aplicação;aplicacao|pulveriza;saude|dano|impacto|risco
+4.0;5.7.1;44;Requisitos de controle biológico;biologico;requisito|informacao|orientacao
+4.0;5.7.2;45;Rastreio de agentes biológicos;biologico;registro|aplicacao|uso
+4.0;5.8.1;45;Vigilância institucional;praga|invasor|invasiva;sistema|institu|monitor
+4.0;5.8.2;45;Comunicação de novas ocorrências;praga|invasor|invasiva;comunica|notifica|report
+4.0;5.9.1;46;Prevenção da deriva;aplicacao|pulveriza;deriva|procedimento
+4.0;5.9.2;46;Clima na aplicação;clima|meteorolog|vento|umidade;registro|aplicacao|temperatura
+4.0;5.9.3;46;Proteção na pulverização aérea;aerea|aeronave;impacto|vizinh|protecao
+4.0;5.9.4;46;Distância aérea por classe;aerea|aeronave;500|classe|oms
+4.0;5.9.5;47;Faixa de exclusão;aplicacao|pesticida|pulveriza;30 ?m|distancia|raio
+4.0;5.10.1;47;Compatibilidade com vizinhos;vizinh|adjacente;interfer|impacto|producao
+4.0;5.11.1;48;Origem de sementes adquiridas;semente;origem|fiscal|qualidade|certific
+4.0;5.11.2;48;Sementes próprias;semente;propri|autopropag|salva
+3.1;1.1.1;8;Conhecimento jurídico;legisla|leis|legal|laws;conhec|atualiz|acesso|knowledge
+3.1;1.1.2;8;Atendimento legal;legisla|leis|legal|laws;cumpr|atend|conform|compli
+3.1;1.2.1;10;Direito de ocupação;terra|imovel|propriedade|land;matricula|titulo|posse|arrend|escritura|contrato
+3.1;1.3.1;11;Diagnóstico para melhorias;aspectos|impactos|diagnostico;melhor|mejor|improv
+3.1;1.3.2;11;Métricas de melhoria;indicador|metrica|indicator;monitor|acompanha|meta
+3.1;1.3.3;11;Revisão dos resultados;resultado|monitor;analis|acao|corret|ajuste
+3.1;2.1.1;13;Coerção laboral;trabalh|trabaj|labor;escrav|forcad|compulsor|trafic|forced
+3.1;2.1.2;13;Retenção de documentos;document|identidade|carteira;reten|retid|reter|devol|guarda
+3.1;2.1.3;13;Trabalho de familiares;conjuge|familia|filhos|esposa;obrig|voluntar|contrat
+3.1;2.1.4;13;Risco para menores;menor|adolescent|18 anos;perig|risco|insalubr|noturno
+3.1;2.1.5;14;Idade de admissão;infantil|menor|crianca|aprendiz;idade|anos|contrat|admiss
+3.1;2.1.6;14;Discriminação;discrimin|preconceito;toler|pratica|igual|conduta
+3.1;2.1.7;14;Equidade na remuneração;salari|remunera;igual|mesm|equival|genero
+3.1;2.1.8;15;Abusos no trabalho;assedio|abuso|coercao|punicao|opressao;trabalh|funcionar|colaborador
+3.1;2.2.1;16;Acordo compreensível;contrato|acordo;escrit|assin|idioma|compreen
+3.1;2.2.2;16;Condições de emprego;contrato|convencao|acordo|legislacao;salario|jornada|beneficio|condicoes
+3.1;2.2.3;16;Capacitação trabalhista;trein|capacit|instruc;direito|seguranca|saude
+3.1;2.3.1;17;Conhecimento preventivo;seguranca|saude;conhec|trein|entrevista
+3.1;2.3.2;17;Gestão dos riscos;risco|perigo|pgr|ppra;identific|procedimento|controle|preven
+3.1;2.3.3;17;Aptidão para tarefas críticas;perig|risco|maquina|agrotoxico|pcmso;capacita|trein|aptidao|apto|habilita
+3.1;2.3.4;17;Proteção individual;\bepis?\b|protecao individual;entrega|fornec|uso|utiliza
+3.1;2.3.5;17;Fiscalização da segurança;seguranca|\bepis?\b;verifica|fiscaliza|supervis|inspec
+3.1;2.3.6;17;Resposta a emergências;acidente|emergencia;plano|procedimento|instruc|simulado
+3.1;2.3.7;18;Assistência imediata;socorros|atendimento medico;kit|acesso|dispon|trein
+3.1;2.4.1;18;Liberdade associativa;sindica|associa;livre|liberdade|filiacao|direito
+3.1;2.4.2;18;Atuação de representantes;representante|sindica;imped|interfer|retalia|funcionamento
+3.1;2.4.3;18;Negociação sindical;negocia|convencao|acordo;coletiv
+3.1;2.4.4;18;Contato externo;extern|sindica|ong;intera|contato|horario|comunica
+3.1;2.5.1;18;Piso remuneratório;salario|remunera;minim|piso|convencao|legislacao
+3.1;2.5.2;19;Descontos disciplinares;desconto|deducao|deducoes;disciplin|punicao|salar
+3.1;2.5.3;19;Limites da jornada;jornada|horas;seman|limite|44|48
+3.1;2.5.4;19;Exceções à jornada;horas extras|extraordinari;exce|adicional|limite|acordo
+3.1;2.5.5;19;Controle de horários;ponto|horas|jornada;registro|controle|cartao|cartoes
+3.1;2.5.6;19;Voluntariedade e pagamento;horas extras|extraordinari;voluntar|paga|remunera|holerite
+3.1;2.5.7;20;Direitos maternos;maternidade|gestante|lactante;licenca|direito|protecao
+3.1;2.5.8;20;Remuneração por resultado;produtividade|por producao|por resultado;salario|pagamento|remunera
+3.1;2.5.9;20;Água e condições de habitação;agua|moradia|alojamento;potavel|potabilidade|sanitari|habitacao
+3.1;3.1.1;22;Diálogo comunitário;comunicacao|dialogo;canal|registro|document
+3.1;3.1.2;23;Efetividade da comunicação;comunicacao|dialogo;comunidade|produtor|lingua
+3.1;3.1.3;23;Divulgação de canais;comunidade|vizinh;inform|divulg|comunica
+3.1;3.2.1;24;Disputa fundiária;disputa|conflito;terra|posse|uso
+3.1;3.2.2;25;Renúncia de direitos;tradicion|terra;consentimento|compensa|renuncia
+3.1;3.2.3;25;Respeito sociocultural;indigen|tradicion|quilomb;direito|cultura|costume
+3.1;3.2.4;25;Sítios de interesse coletivo;local|area|sitio;religios|cultural|sagrad|ecologic
+3.1;3.3.1;25;Acesso ao canal de queixas;queixa|reclam;acesso|divulg|comunidade
+3.1;3.3.2;25;Registro de queixas;reclam|queixa;registro|document|arquivo
+3.1;3.3.3;25;Tratamento de queixas;reclam|queixa;prazo|respond|resposta|tratativ|solucao
+3.1;3.4.1;26;Recrutamento local;vaga|emprego;local|divulga|comunidade
+3.1;3.4.2;26;Formação comunitária;formacao|curso|trein|capacit;local|comunidade|parceria
+3.1;3.4.3;26;Fornecedores locais;fornecedor|servico|compra;local|regiao|comunidade
+3.1;4.1.1;29;Avaliação inicial e expansão;avaliacao|diagnostico;socioambiental|ambiental|social
+3.1;4.1.2;29;Qualificação do avaliador;avaliacao|diagnostico;profissional|experien|trein|qualifica
+3.1;4.1.3;29;Abrangência e transparência;avaliacao|diagnostico;abrang|transparent|participa|consulta
+3.1;4.1.4;29;Mitigação dos impactos;impacto|risco;mitiga|minimiza|plano|medidas
+3.1;4.1.5;30;Acesso ao resumo;relatorio|resumo;dispon|solicit|public
+3.1;4.2.1;30;Uso de fogo;queima|fogo;residuo|intencion|autoriz|proib
+3.1;4.2.2;30;Destinação de resíduos;residuo|lixo;armazen|descarte|destina|coleta
+3.1;4.2.3;30;Prevenção de vazamentos;oleo|combustivel|poluente|diesel;conten|vazamento|derram|impermeab
+3.1;4.2.4;30;Recuperação de materiais;recicla|reuso|reutiliza;material|residuo|embalagem|coleta
+3.1;4.2.5;31;Planejamento de resíduos;residuo|lixo;plano|gestao|gerenciamento
+3.1;4.3.1;31;Inventário de combustível;combustivel|diesel|fosseis;registro|consumo|volume|litros
+3.1;4.3.2;32;Aumento de intensidade;combustivel|diesel;justifica|aumento|intensidade
+3.1;4.3.3;32;Carbono no solo;materia organica|carbono;solo|monitor|analise
+3.1;4.3.4;32;Sequestro de carbono;carbono|sequestro;plantio|aumento|oportunidade
+3.1;4.4.1;33;Conversão e proteção desde 2009;conversao|desmat|supressao|abertura;2009|categoria|floresta|mapa
+3.1;4.4.2;33;Conversão de áreas naturais desde 2016;conversao|desmat|supressao|abertura;2016|naturais|nativa
+3.1;4.5.1;33;Cartografia da unidade;mapa|cartograf;vegetacao|producao|agua
+3.1;4.5.2;34;Plano de conservação;plano|programa;fauna|flora|silvestre
+3.1;4.5.3;34;Espécies sob ameaça;especie|fauna;ameac|rara|coleta|caca
+3.1;4.5.4;34;Baixa cobertura nativa;vegetacao nativa|10%;conserva|restaura|promov
+3.1;5.1.1;36;Recarga e escoamento;aquifero|escoamento;recarga|infiltra|conserva
+3.1;5.1.2;36;Risco hídrico;agua|hidric;plano|monitor|mitiga
+3.1;5.1.3;36;Resposta à contaminação;agua|subterranea|superficial;contamina|poluicao
+3.1;5.1.4;36;Procedimentos de irrigação;irrigacao|pivo;procedimento|document|aplicacao
+3.1;5.2.1;36;Rede hídrica e margens;agua|rios|nascente;mapa|mapea|ciliar
+3.1;5.2.2;36;Recomposição ciliar;ciliar|margem|margens;recuper|remocao|retirada|regener
+3.1;5.2.3;37;Conservação de áreas úmidas;umida|banhado;drenagem|drenad|nativa
+3.1;5.3.1;38;Amostragem de solo;solo;amostra|monitor|analise
+3.1;5.3.2;38;Conservação do solo;solo;pratica|tecnica|conserva|qualidade
+3.1;5.3.3;38;Controle erosivo;erosao|erosiv;controle|tecnica|terraco|curva
+3.1;5.3.4;39;Alternância de culturas;rotacao|sucessao;cultura|plano|soja
+3.1;5.4.1;39;Manejo integrado;\bmic\b|manejo integrado;plano|prevencao|implementa
+3.1;5.4.2;39;Redução do risco químico;fitossanitario|agroquimico|agrotoxico;reducao|meta|risco
+3.1;5.4.3;40;Procedência dos insumos;produto|agroquimico;original|genuino|registro|procedencia
+3.1;5.4.4;40;Prescrição e uso;agroquimico|defensivo|agrotoxico;receita|recomendacao|legal|agronom
+3.1;5.4.5;40;Monitoramento fitossanitário;praga|doenca|daninha|predador;monitor|registro|controle
+3.1;5.5.1;40;Rastreio das aplicações;agroquimico|defensivo|aplicacao;registro|planilha|dose|produto
+3.1;5.5.2;41;Embalagens e resíduos;embalagem|recipiente;lavagem|devolucao|descarte|armazen
+3.1;5.5.3;42;Logística de agroquímicos;agroquimico|produto quimico|defensivo;transporte|armazen|deposito
+3.1;5.5.4;42;Reentrada em áreas tratadas;reentrada|reentrar|sinalizacao;prazo|intervalo|placa|area
+3.1;5.5.5;42;Adubação orientada;fertilizante|adubo;recomendacao|analise|agronom
+3.1;5.6.1;42;Substâncias restritas;estocolmo|roterda|rotterdam;produto|uso|agroquimico
+3.1;5.6.2;43;Redução do paraquate;paraquat;reducao|plano|programa
+3.1;5.6.3;43;Módulo de transição do paraquate;paraquat;modulo|plataforma|2018|2020
+3.1;5.7.1;43;Requisitos de controle biológico;biologico;requisito|informacao|orientacao
+3.1;5.7.2;44;Rastreio de agentes biológicos;biologico;registro|aplicacao|uso
+3.1;5.8.1;44;Vigilância institucional;praga|invasor|invasiva;sistema|institu|monitor
+3.1;5.8.2;44;Comunicação de novas ocorrências;praga|invasor|invasiva;comunica|notifica|report
+3.1;5.9.1;45;Prevenção da deriva;aplicacao|pulveriza;deriva|procedimento
+3.1;5.9.2;45;Clima na aplicação;clima|meteorolog|vento|umidade;registro|aplicacao|temperatura
+3.1;5.9.3;45;Proteção na pulverização aérea;aerea|aeronave;impacto|vizinh|protecao
+3.1;5.9.4;45;Distância aérea por classe;aerea|aeronave;500|classe|oms
+3.1;5.9.5;46;Faixa de exclusão;aplicacao|pesticida|pulveriza;30 ?m|distancia|raio
+3.1;5.10.1;46;Compatibilidade com vizinhos;vizinh|adjacente;interfer|impacto|producao
+3.1;5.11.1;47;Origem de sementes adquiridas;semente;origem|fiscal|qualidade|certific
+3.1;5.11.2;47;Sementes próprias;semente;propri|autopropag|salva
