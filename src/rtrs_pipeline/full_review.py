@@ -372,6 +372,8 @@ def finish(root, history, metrics):
         [x for x in read(out / "exploratory.csv") if x["quote"]],
         read(out / "semantic.csv"),
         read(out / "semantic_organizations.csv"),
+        read(out/"component_review.csv"),
+        read(out/"evidence_pairs.csv"),
     ]
     page = out / "Observatorio_Cobertura_RTRS.html"
     template = Path(__file__).with_name("coverage.html").read_text(encoding="utf8")

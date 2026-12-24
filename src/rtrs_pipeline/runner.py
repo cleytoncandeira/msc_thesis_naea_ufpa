@@ -141,11 +141,12 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=N
         raise
 
 
-def run_all(root, originals):
-    from . import full_review, semantic_review
+def run_all(root, originals, reference=None):
+    from . import evidence_review, full_review, semantic_review
 
     metrics = full_review.build(root, originals)
     history = nc_history.build(root)
     page_verify.verify(root, originals)
     metrics["semantic"] = semantic_review.build(root, history, originals)
+    metrics["evidence"] = evidence_review.build(root, reference)
     return full_review.finish(root, history, metrics)

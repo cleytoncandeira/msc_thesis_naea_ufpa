@@ -62,13 +62,22 @@ def main():
     )
     parser.add_argument("--output", type=Path, default=ROOT / "outputs/observatorio")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument(
+        "--reference",
+        type=Path,
+        help="Referência externa para a amostra de recuperação com --all",
+    )
     args = parser.parse_args()
+    if args.reference and not args.all:
+        parser.error("--reference requer --all")
     dest = args.output.resolve()
     if args.all:
         folder = dest / (dest / "LATEST").read_text().strip()
         print(
             run_all(
-                folder, args.verify_pdfs or ROOT / "data/external_data/audit_reports"
+                folder,
+                args.verify_pdfs or ROOT / "data/external_data/audit_reports",
+                args.reference,
             )
         )
         return
