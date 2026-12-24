@@ -124,3 +124,40 @@ class HistoryTest(unittest.TestCase):
             html = (root / "Observatorio_NC_RTRS.html").read_text(encoding="utf8")
             self.assertIn(r"\u003c/script>", html)
             self.assertNotIn("__EVENTS__", html)
+
+    def test_breaks(self):
+        from rtrs_pipeline.continuity import check
+
+        a = {
+            "register_id": "doc:2:1:3",
+            "pdf": "x",
+            "scope_hint": "production",
+            "preceding_block_hint": "doc#1",
+            "farm_heading_hint": "Fazenda A",
+            "table": "1",
+            "row": "3",
+            "page": "2",
+            "flags": "table_edge",
+            "indicators": "2.1.1",
+            "source_boxes": "[[0,0,12,1],[12,0,20,1],[20,0,30,1]]",
+        }
+        b = dict(
+            a,
+            page="3",
+            row="1",
+            register_id="doc:3:1:1",
+            farm_heading_hint="",
+            indicators="3.1.1",
+        )
+        self.assertEqual(check(a, [b]), "continuidade_candidata")
+        for change in [
+            {"pdf": "y"},
+            {"scope_hint": "group"},
+            {"preceding_block_hint": "b"},
+            {"page": "4"},
+            {"indicators": "1.1.1"},
+            {"farm_heading_hint": "Fazenda B"},
+            {"source_boxes": "[]"},
+        ]:
+            self.assertNotEqual(check(a, [dict(b, **change)]), "continuidade_candidata")
+        self.assertNotEqual(check(dict(a, flags=""), [b]), "continuidade_candidata")

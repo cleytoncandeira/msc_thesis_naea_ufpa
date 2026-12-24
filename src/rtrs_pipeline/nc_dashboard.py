@@ -23,10 +23,20 @@ def render(folder):
         if (folder / "identity_trace.csv").exists()
         else {}
     )
+    checks = (
+        {r["source_id"]: r for r in read(folder / "continuity.csv")}
+        if (folder / "continuity.csv").exists()
+        else {}
+    )
     for ref in read(folder / "event_sources.csv"):
         row = sources.pop(ref["source_id"])
         event = by_id[ref["event_id"]]
         trace = traces.get(ref["source_id"], {})
+        info = checks.get(ref["source_id"], {})
+        event.setdefault("continuity", info.get("status", ""))
+        event.setdefault("proposed_site", info.get("candidate", ""))
+        event.setdefault("similar_names", info.get("similar_names", ""))
+        event.setdefault("contractor", info.get("contractor", ""))
         event.setdefault("adjacent", []).append(trace.get("adjacent_headings", ""))
         event["refs"].append(
             [

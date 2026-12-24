@@ -13,11 +13,11 @@
 <script>
 const data=__EVENTS__, $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('pt-BR'),clean=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' '),el=(p,t,s,c)=>{let a=document.createElement(t);if(s!=null)a.textContent=s;if(c)a.className=c;p.append(a);return a}
 const labels={production:'Produção',group:'Grupo',custody:'Custódia',unknown:'Indefinido',menor:'Menor',maior:'Maior','maior menor':'Mista',incomplete:'Incompleta',single_source:'Fonte única',duplicate_candidate:'Possível cópia',same_document_review:'Revisar PDF'}
-const fields={org:'Organização candidata',year:'Ano',scope:'Escopo',principle:'Princípio',code:'Indicador',level:'Gravidade',state:'Identificação',alias:'Nomes divergentes',method:'Fonte da fazenda'}
+const fields={org:'Organização candidata',year:'Ano',scope:'Escopo',principle:'Princípio',code:'Indicador',level:'Gravidade',state:'Identificação',alias:'Nomes divergentes',method:'Fonte da fazenda',check:'Revisão da unidade'}
 let page=0,current=[],size=20
 for(let x of data){
 let codes=x.indicators.split(/\s+/).filter(Boolean)
-x.f={org:[x.company_id?x.organization_hint:'Sem vínculo'],year:[x.year_hint||'Sem ano'],scope:[labels[x.scope_hint]||'Indefinido'],principle:codes.map(c=>c.split('.')[0]),code:codes,level:[labels[x.levels]||'Indefinida'],state:[labels[x.resolution]],method:[({heading:'Cabeçalho',review_heading:'Cabeçalho ambíguo',finding_review:'Constatação a revisar',not_individual:'Outro escopo',review:'Sem identificação'})[x.farm_method]],alias:[x.alternative_names==='True'?'Sim':'Não']}
+x.f={check:[({continuidade_candidata:'Continuidade candidata',grafia_proxima_revisar:'Grafias próximas',terceirizada_revisar:'Terceirizada citada',mencao_direta:'Menção direta'})[x.continuity]||(x.continuity?'Pista insuficiente':'Sem pista adicional')],org:[x.company_id?x.organization_hint:'Sem vínculo'],year:[x.year_hint||'Sem ano'],scope:[labels[x.scope_hint]||'Indefinido'],principle:codes.map(c=>c.split('.')[0]),code:codes,level:[labels[x.levels]||'Indefinida'],state:[labels[x.resolution]],method:[({heading:'Cabeçalho',review_heading:'Cabeçalho ambíguo',finding_review:'Constatação a revisar',not_individual:'Outro escopo',review:'Sem identificação'})[x.farm_method]],alias:[x.alternative_names==='True'?'Sim':'Não']}
 x.search=clean(Object.entries(x).filter(([k])=>k!=='adjacent').map(([,v])=>v).join(' '))
 }
 for(let [k,title] of Object.entries(fields)){
@@ -40,7 +40,7 @@ draw()}
 function draw(){
 $('rows').replaceChildren();$('total').textContent=fmt(current.length)+' grupos na seleção'
 for(let x of current.slice(page*size,(page+1)*size)){
-let tr=el($('rows'),'tr');let td=el(tr,'td',x.f.org[0]);el(td,'br');el(td,'small',x.f.state[0]);for(let s of [x.f.year[0],x.indicators,x.f.level[0],x.finding.slice(0,115)+(x.finding.length>115?'…':'')])el(tr,'td',s)
+let tr=el($('rows'),'tr');let td=el(tr,'td',x.f.org[0]);el(td,'br');el(td,'small',x.f.state[0]);if(x.continuity){el(td,'br');el(td,'small',x.f.check[0]+' · '+x.proposed_site)}for(let s of [x.f.year[0],x.indicators,x.f.level[0],x.finding.slice(0,115)+(x.finding.length>115?'…':'')])el(tr,'td',s)
 el(el(tr,'td'),'button',x.refs.length+' ↗').onclick=()=>openDetail(x)}
 $('pos').textContent=current.length?'Página '+(page+1)+' de '+Math.ceil(current.length/size):'Nenhum resultado. Ajuste os filtros.';$('prev').disabled=!page;$('next').disabled=(page+1)*size>=current.length}
 $('prev').onclick=()=>{page--;draw()};$('next').onclick=()=>{page++;draw()}
@@ -49,6 +49,9 @@ let d=$('info');d.replaceChildren();el(d,'h2','Grupo candidato · '+x.indicators
 el(d,'p',[x.farm_hint,x.date_hint,x.certificate_hint,x.f.scope[0],x.f.level[0]].filter(Boolean).join(' · '))
 el(d,'p',x.f.state[0]+' · Encerramento e reincidência sem confirmação.'+(x.f.alias[0]==='Sim'?' Há outros nomes associados ao mesmo contexto.':''),'note')
 el(d,'p','Identificação da fazenda · '+x.f.method[0])
+if(x.continuity==='continuidade_candidata')el(d,'p','Possível continuação da página anterior · '+x.proposed_site+' · Confira o cabeçalho antes de atribuir a ocorrência.','note')
+if(x.similar_names)el(d,'p','Grafia próxima na página vizinha · '+x.similar_names+' · Identidades mantidas separadas.','note')
+if(x.contractor)el(d,'p','Terceirizada citada · '+x.contractor+' · O local não determina a responsabilidade pelo achado.','note')
 if(x.adjacent.some(Boolean))el(d,'p','Pistas nas páginas vizinhas, sem atribuição automática · '+x.adjacent.filter(Boolean).join(' | '),'note')
 if(x.context_id){let related=data.filter(y=>y.context_id===x.context_id&&x!==y);if(related.length)el(d,'p','Contexto semelhante em outros grupos · '+related.flatMap(y=>y.refs.map(r=>r[0]+' p. '+r[1])).join(', '))}
 for(let [pdf,p,id,f,a,review,block] of x.refs){let t=el(d,'article');el(t,'b',pdf+' · página '+p);el(t,'p',f);el(t,'b','Ação ou evidência registrada');el(t,'p',a||'Sem registro');el(t,'small','Origem '+id+' · Bloco '+(block||'ausente')+' · Identidade '+(review||'sem vínculo'))}
