@@ -22,6 +22,7 @@ from rtrs_pipeline import (
     audit_registers,
     audit_signals,
     nc_history,
+    page_verify,
     quality,
     warehouse,
 )
@@ -104,6 +105,8 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=N
             step("09 Diagnóstico", quality.main, verify_pdfs)
             step("10 DuckDB e painel", warehouse.build, stamp)
             step("11 Histórico documental de NC", nc_history.build)
+            if verify_pdfs is not None:
+                step("12 Conferência de tabelas", page_verify.verify, verify_pdfs)
         inputs = {
             p.name: sha(p)
             for p in work.iterdir()

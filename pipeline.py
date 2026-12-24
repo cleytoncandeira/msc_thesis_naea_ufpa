@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 from rtrs_pipeline import identity_review, local_model
-from rtrs_pipeline.runner import build, nc_history
+from rtrs_pipeline.runner import build, nc_history, page_verify
 
 
 def cleanup(root):
@@ -42,7 +42,7 @@ def main():
     parser.add_argument(
         "--verify-pdfs",
         type=Path,
-        help="Conferir células com zero na pasta dos PDFs originais",
+        help="Conferir PDFs originais, inclusive viradas de página de NC",
     )
     parser.add_argument("--decisions", type=Path)
     parser.add_argument("--reviews", type=Path)
@@ -75,6 +75,14 @@ def main():
     if args.nc_history:
         folder = dest / (dest / "LATEST").read_text().strip()
         print(nc_history.build(folder))
+        if args.verify_pdfs is not None:
+            checks = page_verify.verify(folder, args.verify_pdfs)
+            print(
+                "Linhas com suporte geométrico",
+                sum(x["status"] == "suporte_geometrico" for x in checks),
+                "de",
+                len(checks),
+            )
         return
     if args.pilot is not None:
         if args.pilot < 0:
