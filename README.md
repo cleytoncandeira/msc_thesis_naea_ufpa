@@ -276,3 +276,14 @@ A conferência exige os hashes do inventário, os blocos de norm_scope e exatame
 - organization_coverage agrupa nomes normalizados por situação cadastral, versão e rota. Chave vazia agrega pendências, sem constituir empresa. Contagens são de posições, sem deduplicar auditorias. identity_coverage mantém cada fonte de evento e registra propostas de fazenda sem alterar eventos.
 - Na edição de 217 documentos, continuam 435 blocos e 12.180 posições, incluindo 87 SE. A releitura reduziu versões desconhecidas de 267 a 25. A busca por edição abrange 355 blocos, a exploratória cobre 77 e três possíveis formulários vazios ficam separados. As 1.614 fontes vinculadas aos eventos são preservadas. Não reutilize os rótulos do piloto quando a versão agora for mista.
 - Para reproduzir os testes use `python -m unittest discover -s tests`. A validação de acurácia exige uma referência independente. Não use esta triagem para ranquear empresas.
+
+## Leitura documental e registros cruzados
+
+A opção --all acrescenta três tabelas em full_review. Requer a edição local e os PDFs originais. Não altera results.csv nem as decisões do pesquisador.
+
+- semantic.csv mantém as 12.180 posições. Para U, prioriza registros de produção do bloco e ressalvas. Sem essas restrições e dentro da triagem por edição, distingue declaração literal de cumprimento correspondente ao código na versão 4.0 e proposta de comprovação documental da posse em 1.2. Para as duas propostas exige o trecho no PDF após normalização alfanumérica. source_pages lista todas as ocorrências, inclusive em outros blocos do mesmo PDF. A página do marcador permanece separada. Ocorrência textual não valida a interpretação.
+- register_sources liga cada posição às linhas de nc_history/sources.csv por bloco sugerido e prefixo do indicador. matched conta achados com ao menos 25 caracteres alfanuméricos localizados na página indicada. A tabela pode tratar de auditoria anterior, outra fazenda ou correção posterior. Uma linha pode citar vários critérios. Não somar como eventos ou deduzir situação atual.
+- semantic_queue.csv agrupa apenas U por texto com espaços normalizados, versão, rota, critério, proposta e referências de tabela. O PDF mostrado representa o grupo. Consulte todas as linhas pela review_key antes de decidir. A repetição não autoriza transferir decisão entre fazendas.
+- semantic_organizations.csv agrega por nome candidato, situação de identidade, versão e rota. Chave vazia reúne vínculos pendentes. U_register e C_register destacam registros associados. declared e land são propostas dentro de U. Não constituem taxa de cumprimento.
+
+Na edição de referência continuam 10.903 U. Há 524 U com achado de tabela localizado, 107 declarações e 47 propostas documentais distintas dessas 524 posições. Os dois casos C com tabela de NC requerem reconciliação temporal. A fila contém 5.358 grupos. Os testes automatizados verificam o comportamento do código, sem medir acurácia.

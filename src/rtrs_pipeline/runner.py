@@ -142,9 +142,10 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=N
 
 
 def run_all(root, originals):
-    from . import full_review
+    from . import full_review, semantic_review
 
     metrics = full_review.build(root, originals)
     history = nc_history.build(root)
     page_verify.verify(root, originals)
+    metrics["semantic"] = semantic_review.build(root, history, originals)
     return full_review.finish(root, history, metrics)

@@ -4,15 +4,18 @@ body{margin:4vw auto;width:92%;max-width:1240px;color:#182e32;background:#faf9f4
 </style>
 <b>OBSERVATÓRIO RTRS &nbsp; / &nbsp; ACERVO DOCUMENTAL</b><h1>Cobertura dos relatórios</h1>
 <section id="stats"></section><p id="intro"></p>
-<nav><select aria-label="Tabela" id="mode"><option>Indicadores</option><option>Blocos pendentes</option><option>Organizações</option><option>Sem evidência</option><option>Inventário</option><option>Busca exploratória</option></select><select id="edition" aria-label="Versão"></select><select id="kind" aria-label="Categoria"></select><input id="query" placeholder="Buscar texto, código ou PDF" aria-label="Busca"></nav>
+<nav><select aria-label="Tabela" id="mode"><option>Leitura documental</option><option>Registros cruzados</option><option>Perfil por organização</option><option>Indicadores</option><option>Blocos pendentes</option><option>Organizações</option><option>Sem evidência</option><option>Inventário</option><option>Busca exploratória</option></select><select id="edition" aria-label="Versão"></select><select id="kind" aria-label="Categoria"></select><input id="query" placeholder="Buscar texto, código ou PDF" aria-label="Busca"></nav>
 <p id="help"></p><aside><button id="prev">←</button><span id="total"></span><button id="next">→</button></aside><article><table id="grid"></table></article>
 <script>
-const [m,v,s,o,z,d,e]=/*DATA*/;
+const [m,v,s,o,z,d,e,f,h]=/*DATA*/;
 const el=id=>document.getElementById(id),num=n=>n.toLocaleString('pt-BR'),sum=Object.values(m.screened_blocks).reduce((a,b)=>a+b,0);
 for(let [n,label] of [[m.documents,'PDFs conferidos'],[m.pages,'páginas'],[m.positions,'posições de critério'],[sum+' / '+m.blocks,'blocos em triagem por indicador'],[m.indicator_positions,'posições de indicador']]){
 let a=document.createElement('div'),b=document.createElement('strong');b.textContent=num(n);a.append(b,label);el('stats').append(a)}
 el('intro').textContent='A busca encontrou '+num(m.signals.codigo||0)+' referências a códigos e '+num(m.signals.tema||0)+' coincidências temáticas. Uma frase negativa também pode aparecer nos resultados. A acurácia ainda não foi medida.';
 const sets=[
+[f,'pdf marker_page version criterion_id status proposal source_pages passage','PDF|Pág.|Versão|Critério|Base|Proposta|Páginas conferidas|Relato','proposal','Propostas para revisão. C declarado registra o parecer do relatório. C documental proposto indica suporte sobre o direito à terra. Os rótulos da base permanecem intactos.'],
+[f.filter(r=>r.register_sources).sort((a,b)=>a.cross.localeCompare(b.cross)),'pdf marker_page criterion_id status matched passage findings','PDF|Pág.|Critério|Base|Trechos localizados|Resumo|Tabela de NC','cross','Vínculo por bloco e critério de produção. A contagem indica trechos de achados localizados na página após normalização. Confira fazenda, data e encerramento.'], 
+[h,'org_key identity version route positions U U_register C_register declared land','Nome|Vínculo|Versão|Rota|Posições|U|U com NC em tabela|C com NC em tabela|C declarado|Direito à terra','identity','Posições por nome e versão. Linhas sem nome agregam identidades pendentes. As quatro últimas colunas são subconjuntos das posições. Não equivalem a eventos únicos.'],
 [s,'version indicator topic signal pdf page quote','Versão|Indicador|Tema|Sinal|PDF|Pág. inicial|Trecho candidato','signal','A página indica o início do critério. Consulte o trecho no relatório antes de atribuir cumprimento.'],
 [v.filter(r=>r.route!='screen'),'pdf start end version route pdf_evidence','PDF|De|Até|Versão|Motivo|Referência encontrada','route','A janela de páginas foi usada para localizar a norma. Há dúvidas sobre versão ou país e possíveis formulários vazios.'],
 [o,'org_key review version route blocks positions C NC U NA SE penalty_SE','Nome normalizado|Vínculo|Norma|Rota|Blocos|Posições|C|NC|U|NA|SE|Pontos SE','review','Contagem por vínculo e versão. Nome em branco agrega registros sem identidade segura. C e NC são rótulos de origem, U indica indeterminação, NA indica não aplicável e SE indica ausência de evidência.'],
