@@ -1,0 +1,220 @@
+topic;aspect;pattern
+Conhecimento jurídico;acesso às leis;acesso
+Conhecimento jurídico;atualização jurídica;atualiz
+Atendimento legal;cumprimento declarado;cumpr
+Atendimento legal;verificação de conformidade;verific
+Atendimento legal;atendimento legal;atend
+Integridade;política de integridade;politica
+Integridade;canal de denúncia;denunc
+Integridade;proibição explícita;proib
+Direito de ocupação;título ou matrícula;matricul|titulo|escritura
+Direito de ocupação;contrato de uso;contrato|arrend
+Diagnóstico para melhorias;diagnóstico realizado;levantamento|avaliac|identific
+Diagnóstico para melhorias;oportunidade de melhoria;melhor
+Métricas de melhoria;indicadores monitorados;monitor|acompanha
+Métricas de melhoria;metas definidas;meta
+Revisão dos resultados;avaliação dos resultados;analis|avaliac
+Revisão dos resultados;ação de ajuste;corret|ajuste|melhor
+Coerção laboral;trabalho forçado;forcad|compulsor|escrav
+Coerção laboral;tráfico de pessoas;trafic
+Retenção de documentos;retenção documental;reten|retid|reter
+Retenção de documentos;devolução ou guarda;devol|guarda
+Trabalho de familiares;obrigação de trabalhar;obrig
+Trabalho de familiares;participação voluntária;voluntar
+Risco para menores;exposição a perigo;perig|risco|insalubr
+Risco para menores;trabalho noturno;noturno
+Idade de admissão;idade informada;idade|anos
+Idade de admissão;admissão de menores;contrat|admiss
+Escolarização;acesso escolar;escola|ensino
+Escolarização;frequência;frequencia
+Política antidiscriminatória;política formal;politica
+Política antidiscriminatória;código de conduta;codigo|conduta
+Equidade na remuneração;igualdade de remuneração;igual|equival|mesm
+Equidade na remuneração;comparação por gênero;genero|homens|mulheres
+Abusos no trabalho;abuso ou assédio;abuso|assedio
+Abusos no trabalho;coerção ou punição;coercao|punicao
+Canal de proteção;anonimato ou sigilo;anonim|sigilo
+Canal de proteção;proteção contra retaliação;retalia
+Acordo compreensível;forma escrita;escrit|assin
+Acordo compreensível;compreensão do acordo;compreen|idioma
+Condições de emprego;remuneração prevista;salario|remunera
+Condições de emprego;jornada prevista;jornada|horario
+Capacitação trabalhista;formação sobre direitos;direito
+Capacitação trabalhista;formação em segurança;seguranca|saude
+Conhecimento preventivo;conhecimento demonstrado;conhec|entrevista
+Conhecimento preventivo;treinamento preventivo;trein|capacit
+Gestão dos riscos;perigos identificados;identific|avaliac
+Gestão dos riscos;medidas de controle;controle|preven
+Aptidão para tarefas críticas;aptidão demonstrada;aptidao|apto|habilita
+Aptidão para tarefas críticas;formação específica;trein|capacita
+Proteção individual;fornecimento de EPI;entrega|fornec
+Proteção individual;uso do EPI;uso|utiliza
+Fiscalização da segurança;supervisão;supervis|fiscaliza
+Fiscalização da segurança;checagem de segurança;verifica|inspec
+Resposta a emergências;plano de emergência;plano|procedimento
+Resposta a emergências;preparação da equipe;simulado|trein|instruc
+Assistência imediata;materiais disponíveis;kit|dispon
+Assistência imediata;pessoal treinado;trein|capacit
+Conservação de equipamentos;manutenção;manutencao
+Conservação de equipamentos;revisão ou inspeção;revisao|inspec
+Liberdade associativa;liberdade de associação;livre|liberdade
+Liberdade associativa;filiação sindical;filiacao|filiad
+Atuação de representantes;interferência na atuação;imped|interfer
+Atuação de representantes;retaliação;retalia
+Negociação sindical;negociação coletiva;coletiv
+Negociação sindical;instrumento formal;convencao|acordo
+Contato externo;contato externo;contato|intera
+Contato externo;acesso durante a jornada;horario|jornada
+Piso remuneratório;mínimo legal;minim|piso
+Piso remuneratório;padrão coletivo;convencao|acordo
+Descontos disciplinares;dedução salarial;salari|remunera
+Descontos disciplinares;finalidade disciplinar;disciplin|punicao
+Limites da jornada;referência semanal;seman
+Limites da jornada;limite de horas;limite|44|48
+Exceções à jornada;excepcionalidade;exce|limite
+Exceções à jornada;acordo sobre horas;acordo|convencao
+Controle de horários;registros de horário;registro|controle
+Controle de horários;cartão de ponto;cartao|cartoes
+Voluntariedade e pagamento;adesão voluntária;voluntar
+Voluntariedade e pagamento;pagamento;paga|remunera|holerite
+Direitos maternos;licença;licenca
+Direitos maternos;garantia de direitos;direito|protecao
+Remuneração por resultado;pagamento por resultado;pagamento|remunera
+Remuneração por resultado;piso garantido;minim|piso
+Água e condições de habitação;potabilidade;potavel|potabilidade
+Água e condições de habitação;condições sanitárias;sanitari|higien
+Diálogo comunitário;meio de diálogo;canal|telefone
+Diálogo comunitário;documentação do diálogo;registro|document
+Divulgação de canais;informação à comunidade;inform|comunica
+Divulgação de canais;divulgação pública;divulga|public
+Disputa fundiária;disputa sobre a terra;terra|posse
+Disputa fundiária;tratamento do conflito;mediac|resol|acordo
+Renúncia de direitos;consentimento;consentimento
+Renúncia de direitos;compensação;compensa
+Respeito sociocultural;direitos reconhecidos;direito
+Respeito sociocultural;costumes e cultura;cultura|costume
+Sítios de interesse coletivo;valor cultural;cultural|religios|sagrad
+Sítios de interesse coletivo;valor ecológico;ecologic
+Registro de queixas;registro formal;registro|document
+Registro de queixas;arquivo de reclamações;arquivo|mantid
+Tratamento de queixas;prazo de resposta;prazo
+Tratamento de queixas;resolução da queixa;respond|resposta|solucao
+Recrutamento local;divulgação de vagas;divulga
+Recrutamento local;prioridade local;local|comunidade
+Formação comunitária;capacitação local;local|comunidade
+Formação comunitária;parceria formativa;parceria
+Fornecedores locais;origem regional;local|regiao|comunidade
+Fornecedores locais;preferência por fornecedor;prefer|prioriz
+Avaliação inicial e expansão;avaliação inicial;inicial|antes|previa
+Avaliação inicial e expansão;avaliação de expansão;expans|ampliac
+Qualificação do avaliador;experiência profissional;experien|profissional
+Qualificação do avaliador;qualificação técnica;qualifica|trein
+Abrangência e transparência;abrangência;abrang
+Abrangência e transparência;participação ou consulta;participa|consulta
+Mitigação dos impactos;plano de mitigação;plano
+Mitigação dos impactos;ação mitigadora;mitiga|minimiza|medidas
+Acesso ao resumo;divulgação pública;public
+Acesso ao resumo;disponibilidade sob demanda;dispon|solicit
+Uso de fogo;proibição da queima;proib
+Uso de fogo;autorização excepcional;autoriz
+Destinação de resíduos;armazenamento;armazen
+Destinação de resíduos;destino dos resíduos;descarte|destina|coleta
+Prevenção de vazamentos;contenção física;conten|impermeab
+Prevenção de vazamentos;vazamento ou derrame;vazamento|derram
+Recuperação de materiais;reciclagem;recicla
+Recuperação de materiais;reutilização;reuso|reutiliza
+Planejamento de resíduos;plano documentado;plano
+Planejamento de resíduos;gestão de resíduos;gestao|gerenciamento
+Inventário de combustível;registro do consumo;registro|consumo
+Inventário de combustível;volume medido;volume|litros
+Aumento de intensidade;aumento de intensidade;aumento|intensidade
+Aumento de intensidade;justificativa;justifica
+Carbono no solo;análise do solo;analise
+Carbono no solo;monitoramento;monitor
+Sequestro de carbono;aumento do sequestro;aumento|oportunidade
+Sequestro de carbono;práticas de plantio;plantio
+Conversão e proteção desde 2009;referência a 2009;2009
+Conversão e proteção desde 2009;cartografia ou categoria;mapa|categoria
+Conversão de áreas naturais desde 2016;referência a 2016;2016
+Conversão de áreas naturais desde 2016;área natural;naturais|nativa
+Baixa cobertura nativa;percentual de cobertura;10%|10 %
+Baixa cobertura nativa;ações de conservação;conserv|restaura|promov
+Recarga e escoamento;recarga hídrica;recarga
+Recarga e escoamento;infiltração;infiltra
+Risco hídrico;monitoramento;monitor
+Risco hídrico;mitigação do risco;plano|mitiga
+Resposta à contaminação;contaminação identificada;contamina|poluicao
+Resposta à contaminação;medida corretiva;corret|remedia
+Procedimentos de irrigação;procedimento escrito;procedimento|document
+Procedimentos de irrigação;aplicação prática;aplicacao|implement
+Usos e volumes hídricos;uso da água;uso|consumo
+Usos e volumes hídricos;medição do volume;volume|monitor
+Conservação de áreas úmidas;drenagem;drenagem|drenad
+Conservação de áreas úmidas;vegetação nativa;nativa
+Amostragem de solo;coleta de amostras;amostra
+Amostragem de solo;análise de solo;analise
+Conservação do solo;práticas de conservação;pratica|tecnica|conserva
+Conservação do solo;qualidade monitorada;qualidade|monitor
+Controle erosivo;controle erosivo;controle|tecnica
+Controle erosivo;terraços ou curvas;terraco|curva
+Alternância de culturas;sequência de culturas;cultura|soja
+Alternância de culturas;planejamento da rotação;plano|planej
+Manejo integrado;plano de manejo;plano
+Manejo integrado;implementação;implementa|aplicad
+Redução do risco químico;redução do risco;reducao|risco
+Redução do risco químico;meta estabelecida;meta
+Procedência dos insumos;origem identificada;procedencia|original|genuino
+Procedência dos insumos;registro do produto;registro
+Prescrição e uso;receituário;receita|receituario
+Prescrição e uso;orientação técnica;agronom|recomendacao
+Monitoramento fitossanitário;monitoramento;monitor
+Monitoramento fitossanitário;registro das observações;registro
+Rastreio das aplicações;registro de aplicações;registro|planilha
+Rastreio das aplicações;dose aplicada;dose|dosagem
+Embalagens e resíduos;lavagem;lavagem
+Embalagens e resíduos;devolução;devolucao|descarte
+Logística de agroquímicos;transporte;transporte
+Logística de agroquímicos;armazenamento;armazen|deposito
+Reentrada em áreas tratadas;intervalo de reentrada;prazo|intervalo
+Reentrada em áreas tratadas;sinalização;sinaliza|placa
+Adubação orientada;análise agronômica;analise
+Adubação orientada;recomendação de adubação;recomendacao|agronom
+Substâncias restritas;referência a Estocolmo;estocolmo
+Substâncias restritas;referência a Roterdã;roterda|rotterdam
+Impacto dos métodos de aplicação;risco para a saúde;saude|risco
+Impacto dos métodos de aplicação;dano ou impacto;dano|impacto
+Requisitos de controle biológico;requisitos aplicáveis;requisito
+Requisitos de controle biológico;orientação técnica;informacao|orientacao
+Rastreio de agentes biológicos;registro do agente;registro
+Rastreio de agentes biológicos;aplicação ou uso;aplicacao|uso
+Vigilância institucional;sistema de monitoramento;sistema|monitor
+Vigilância institucional;articulação institucional;institu|orgao
+Comunicação de novas ocorrências;comunicação do caso;comunica|notifica|report
+Comunicação de novas ocorrências;destinatário institucional;orgao|autoridade
+Prevenção da deriva;procedimento;procedimento
+Prevenção da deriva;controle da deriva;deriva
+Clima na aplicação;registro meteorológico;registro
+Clima na aplicação;variáveis climáticas;temperatura|vento|umidade
+Proteção na pulverização aérea;proteção da vizinhança;vizinh|protecao
+Proteção na pulverização aérea;avaliação de impacto;impacto
+Distância aérea por classe;distância de aplicação;500
+Distância aérea por classe;classe toxicológica;classe|oms
+Faixa de exclusão;distância de segurança;distancia|raio
+Faixa de exclusão;referência a 30 metros;30 ?m
+Compatibilidade com vizinhos;sistemas produtivos;producao|cultivo
+Compatibilidade com vizinhos;medidas contra interferência;interfer|impacto|prevencao
+Origem de sementes adquiridas;procedência das sementes;origem|procedencia
+Origem de sementes adquiridas;comprovantes;fiscal|certific
+Sementes próprias;produção própria;propri|autopropag|salva
+Sementes próprias;declaração de uso;declar|registro
+Discriminação;discriminação no emprego;emprego|contrat
+Discriminação;tratamento igualitário;igual|equidade
+Efetividade da comunicação;avaliação da comunicação;avaliac|efetiv
+Efetividade da comunicação;retorno da comunidade;resposta|retorno
+Acesso ao canal de queixas;acesso ao canal;acesso|dispon
+Acesso ao canal de queixas;divulgação do canal;divulga|inform
+Redução do paraquate;redução do uso;reduc|diminu
+Redução do paraquate;meta de substituição;meta|substitu
+Módulo de transição do paraquate;transição planejada;transicao|plano
+Módulo de transição do paraquate;prazo para eliminação;prazo|elimin
+Renúncia de direitos;renúncia de direitos de uso;renunc|abr(?:em|ir|iu|iram|e) maos?|cessao de direitos|cederam.{0,20}direitos

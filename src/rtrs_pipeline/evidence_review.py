@@ -115,6 +115,78 @@ def evaluate(sample, decisions, predictions):
     }
 
 
+def question_bank(rules):
+    import csv
+    from pathlib import Path
+
+    bank = defaultdict(dict)
+    with Path(__file__).with_name("questions.csv").open(encoding="utf8") as f:
+        for x in csv.DictReader(f, delimiter=";"):
+            p = x["pattern"]
+            if re.search(p, "") or x["aspect"] in bank[x["topic"]]:
+                raise ValueError("Pergunta repetida ou vazia")
+            bank[x["topic"]][x["aspect"]] = p
+    result = {}
+    for rule in rules:
+        i = rule["indicator"]
+        if i in PARTS:
+            specs = [
+                (n, QUESTIONS[i][n], (ANCHORS[i], pat)) for n, pat in PARTS[i].items()
+            ]
+        else:
+            specs = [
+                (aspect, "O relato aborda " + aspect + "?", (rule["pattern_a"], pat))
+                for aspect, pat in bank[rule["topic"]].items()
+            ]
+        if len(specs) < 2:
+            raise ValueError("Indicador sem decomposição " + i)
+        result[rule["version"], i] = specs
+    return result
+
+
+def coverage(details, bank, blocks, out):
+    expected = Counter()
+    for block in blocks.values():
+        x = next(iter(block.values()))
+        if x["route"] == "screen":
+            expected[x["version"]] += 1
+    seen = set()
+    stats = defaultdict(Counter)
+    for r in details:
+        key = r["block_id"], r["indicator"], r["condition"]
+        if key in seen:
+            raise ValueError("Pergunta repetida no bloco")
+        seen.add(key)
+        stats[r["version"], r["indicator"]][r["route"]] += 1
+    summary = []
+    for (v, i), specs in bank.items():
+        c = stats[v, i]
+        if c.total() != expected[v] * len(specs):
+            raise ValueError("Cobertura incompleta")
+        summary.append(
+            {
+                "version": v,
+                "indicator": i,
+                "blocks": expected[v],
+                "questions": len(specs),
+                "processed": c.total(),
+                "direct": c["direto"],
+                "support_only": c["apoio"],
+                "no_hit": c["sem_pista"],
+            }
+        )
+    write(out / "component_coverage.csv", summary, list(summary[0]))
+    return {
+        "catalog": dict(Counter(v for v, i in bank)),
+        "eligible_blocks": expected,
+        "processed_pairs": sum(x["blocks"] for x in summary),
+        "processed_questions": len(seen),
+        "without_hits": sum(
+            not (x["direct"] or x["support_only"]) and x["blocks"] > 0 for x in summary
+        ),
+    }
+
+
 def build(root, reference=None):
     out = root / "full_review"
     if reference and reference.resolve().parent == out.resolve():
@@ -139,7 +211,9 @@ def build(root, reference=None):
         if x["pdf"] in pilot
     }
     rules = defaultdict(list)
-    for t in catalog():
+    topics = catalog()
+    bank = question_bank(topics)
+    for t in topics:
         rules[t["version"], t["criterion_id"]].append(t)
     hits = []
     details = []
@@ -207,32 +281,30 @@ def build(root, reference=None):
                                 "basis": "",
                             }
                         )
-                if x["version"] == "4.0" and i in PARTS:
-                    for name, pat in PARTS[i].items():
-                        pats = (ANCHORS[i], pat)
-                        _, _, q = locate(direct, pats)
-                        src, p, z = locate(other, pats)
-                        state = "direto" if q else "apoio" if z else "sem_pista"
-                        parts_count[state] += 1
-                        old = prior.get((b, i, name), {})
-                        details.append(
-                            {
-                                **base,
-                                "condition": name,
-                                "pilot_answer": old.get("answer", ""),
-                                "pilot_quote": old.get("principal", ""),
-                                "pilot_cross": old.get("cruzada", ""),
-                                "flag": "conferir_sim"
-                                if state == "sem_pista" and old.get("answer") == "sim"
-                                else "",
-                                "question": QUESTIONS[i][name],
-                                "route": state,
-                                "direct": q,
-                                "other": src,
-                                "other_page": p,
-                                "support": z,
-                            }
-                        )
+                for name, question, pats in bank[x["version"], i]:
+                    _, _, q = locate(direct, pats)
+                    src, p, z = locate(other, pats)
+                    state = "direto" if q else "apoio" if z else "sem_pista"
+                    parts_count[state] += 1
+                    old = prior.get((b, i, name), {}) if x["version"] == "4.0" else {}
+                    details.append(
+                        {
+                            **base,
+                            "condition": name,
+                            "pilot_answer": old.get("answer", ""),
+                            "pilot_quote": old.get("principal", ""),
+                            "pilot_cross": old.get("cruzada", ""),
+                            "flag": "conferir_sim"
+                            if state == "sem_pista" and old.get("answer") == "sim"
+                            else "",
+                            "question": question,
+                            "route": state,
+                            "direct": q,
+                            "other": src,
+                            "other_page": p,
+                            "support": z,
+                        }
+                    )
     sample = []
     for group in strata.values():
         used = set()
@@ -261,6 +333,7 @@ def build(root, reference=None):
         for modes in tally.values()
     )
     return {
+        "coverage": coverage(details, bank, blocks, out),
         "positions": distribution,
         "indicator_pairs": Counter(h["route"] for h in hits),
         "components": parts_count,
