@@ -117,14 +117,14 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=N
             inputs["decisions.csv"] = sha(work / "decisions.csv")
         if reviews:
             inputs["reviews.csv"] = sha(work / "reviews.csv")
-        manifest = dict(
-            run=stamp,
-            inputs=inputs,
-            quality=json.loads((work / "quality.json").read_text()),
-            python=sys.version,
-            duckdb=warehouse.duckdb.__version__,
-            counts=json.loads((work / "counts.json").read_text()),
-        )
+        manifest = {
+            "run": stamp,
+            "inputs": inputs,
+            "quality": json.loads((work / "quality.json").read_text()),
+            "python": sys.version,
+            "duckdb": warehouse.duckdb.__version__,
+            "counts": json.loads((work / "counts.json").read_text()),
+        }
         (work / "manifest.json").write_text(
             json.dumps(manifest, indent=2), encoding="utf8"
         )
@@ -141,8 +141,14 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=N
         raise
 
 
-def run_all(root, originals, reference=None):
-    from . import evidence_review, full_review, organization_analysis, semantic_review
+def run_all(root, originals, reference=None, confirmation=None):
+    from . import (
+        evidence_review,
+        full_review,
+        organization_analysis,
+        semantic_review,
+        validation,
+    )
 
     metrics = full_review.build(root, originals)
     history = nc_history.build(root)
@@ -150,4 +156,7 @@ def run_all(root, originals, reference=None):
     metrics["semantic"] = semantic_review.build(root, history, originals)
     metrics["evidence"] = evidence_review.build(root, reference)
     metrics["organizations"] = organization_analysis.build(root, history)
+    metrics["diagnostics"] = validation.build(
+        root, history, originals, reference, confirmation
+    )
     return full_review.finish(root, history, metrics, originals)

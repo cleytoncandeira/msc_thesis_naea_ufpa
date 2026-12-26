@@ -390,6 +390,17 @@ def finish(root, history, metrics, originals=None):
         read(out / (name + ".csv")) if originals is not None else []
         for name in ("action_history", "repeat_candidates", "closure_mentions")
     )
+    payload.extend(
+        read(out / (name + ".csv")) if "diagnostics" in metrics else []
+        for name in (
+            "diagnostics",
+            "sample_diagnostics",
+            "extended_profiles",
+            "event_links",
+            "observations",
+            "register_test",
+        )
+    )
     page = out / "Observatorio_Cobertura_RTRS.html"
     template = Path(__file__).with_name("coverage.html").read_text(encoding="utf8")
     page.write_text(

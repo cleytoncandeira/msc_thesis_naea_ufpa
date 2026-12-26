@@ -67,9 +67,16 @@ def main():
         type=Path,
         help="Referência externa para a amostra de recuperação com --all",
     )
+    parser.add_argument(
+        "--confirmation",
+        type=Path,
+        help="Segunda amostra fora da calibração para --all",
+    )
     args = parser.parse_args()
     if args.reference and not args.all:
         parser.error("--reference requer --all")
+    if args.confirmation and not args.all:
+        parser.error("--confirmation requer --all")
     dest = args.output.resolve()
     if args.all:
         folder = dest / (dest / "LATEST").read_text().strip()
@@ -78,6 +85,7 @@ def main():
                 folder,
                 args.verify_pdfs or ROOT / "data/external_data/audit_reports",
                 args.reference,
+                args.confirmation,
             )
         )
         return
