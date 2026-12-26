@@ -141,13 +141,14 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=N
         raise
 
 
-def run_all(root, originals, reference=None, confirmation=None):
+def run_all(root, originals, reference=None, confirmation=None, review_model=None):
     from . import (
         analytics,
         documentary,
         evidence_review,
         full_review,
         organization_analysis,
+        second_read,
         semantic_review,
         validation,
     )
@@ -163,4 +164,7 @@ def run_all(root, originals, reference=None, confirmation=None):
     )
     metrics["analytics"] = analytics.build(root / "full_review")
     metrics["documentary"] = documentary.build(root / "full_review", originals)
+    metrics["second_read"] = second_read.build(
+        root / "full_review", originals, review_model
+    )
     return full_review.finish(root, history, metrics, originals)

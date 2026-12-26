@@ -72,7 +72,12 @@ def main():
         type=Path,
         help="Segunda amostra fora da calibração para --all",
     )
+    parser.add_argument(
+        "--review-model", help="Ollama local, por exemplo qwen3:8b. Requer --all"
+    )
     args = parser.parse_args()
+    if args.review_model and not args.all:
+        parser.error("--review-model requer --all")
     if args.reference and not args.all:
         parser.error("--reference requer --all")
     if args.confirmation and not args.all:
@@ -86,6 +91,7 @@ def main():
                 args.verify_pdfs or ROOT / "data/external_data/audit_reports",
                 args.reference,
                 args.confirmation,
+                args.review_model,
             )
         )
         return
