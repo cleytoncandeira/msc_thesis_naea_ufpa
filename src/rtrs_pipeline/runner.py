@@ -143,6 +143,7 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=N
 
 def run_all(root, originals, reference=None, confirmation=None):
     from . import (
+        analytics,
         evidence_review,
         full_review,
         organization_analysis,
@@ -159,4 +160,5 @@ def run_all(root, originals, reference=None, confirmation=None):
     metrics["diagnostics"] = validation.build(
         root, history, originals, reference, confirmation
     )
+    metrics["analytics"] = analytics.build(root / "full_review")
     return full_review.finish(root, history, metrics, originals)
