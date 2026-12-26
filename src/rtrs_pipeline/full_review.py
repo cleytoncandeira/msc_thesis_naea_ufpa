@@ -316,7 +316,8 @@ def proposal(row, check):
 
 
 def finish(root, history, metrics, originals=None):
-    from . import link_review
+    from . import link_review, longitudinal
+
     out = root / "full_review"
     trace = read(history / "identity_trace.csv")
     checks = {x["source_id"]: x for x in read(history / "page_checks.csv")}
@@ -332,6 +333,7 @@ def finish(root, history, metrics, originals=None):
     write(out / "identity_coverage.csv", trace, list(trace[0]))
     if originals is not None:
         metrics["links"] = link_review.build(root, history, originals)
+        metrics["longitudinal"] = longitudinal.build(root, history, originals)
     metrics["identity"] = Counter(x["route"] for x in trace)
     registry = {x["block_id"]: x for x in read(root / "registry.csv")}
     groups = defaultdict(Counter)
@@ -384,6 +386,10 @@ def finish(root, history, metrics, originals=None):
         read(out / "event_review.csv") if originals is not None else [],
         read(out / "identity_exclusions.csv") if originals is not None else [],
     ]
+    payload.extend(
+        read(out / (name + ".csv")) if originals is not None else []
+        for name in ("action_history", "repeat_candidates", "closure_mentions")
+    )
     page = out / "Observatorio_Cobertura_RTRS.html"
     template = Path(__file__).with_name("coverage.html").read_text(encoding="utf8")
     page.write_text(
