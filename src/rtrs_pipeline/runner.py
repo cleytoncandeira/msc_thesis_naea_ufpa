@@ -150,4 +150,4 @@ def run_all(root, originals, reference=None):
     metrics["semantic"] = semantic_review.build(root, history, originals)
     metrics["evidence"] = evidence_review.build(root, reference)
     metrics["organizations"] = organization_analysis.build(root, history)
-    return full_review.finish(root, history, metrics)
+    return full_review.finish(root, history, metrics, originals)
