@@ -73,16 +73,45 @@ def main():
         help="Segunda amostra fora da calibração para --all",
     )
     parser.add_argument(
-        "--review-model", help="Ollama local, por exemplo qwen3:8b. Requer --all"
+        "--review-model",
+        help="Ollama local, por exemplo qwen3:8b. Requer --all ou --review-only",
+    )
+    src.add_argument(
+        "--review-only",
+        action="store_true",
+        help="Retomar a revisão Ollama da edição LATEST",
+    )
+    parser.add_argument(
+        "--review-timeout",
+        type=int,
+        default=180,
+        help="Segundos de inatividade do Ollama",
     )
     args = parser.parse_args()
-    if args.review_model and not args.all:
-        parser.error("--review-model requer --all")
+    if args.review_timeout <= 0:
+        parser.error("Tempo deve ser positivo")
+    if args.review_only and not args.review_model:
+        parser.error("Informe --review-model")
+    if args.review_model and not (args.all or args.review_only):
+        parser.error("--review-model requer --all ou --review-only")
     if args.reference and not args.all:
         parser.error("--reference requer --all")
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
+    if args.review_only:
+        from rtrs_pipeline.runner import resume_review
+
+        folder = dest / (dest / "LATEST").read_text().strip()
+        print(
+            resume_review(
+                folder,
+                args.verify_pdfs or ROOT / "data/external_data/audit_reports",
+                args.review_model,
+                args.review_timeout,
+            )
+        )
+        return
     if args.all:
         folder = dest / (dest / "LATEST").read_text().strip()
         print(
@@ -92,6 +121,7 @@ def main():
                 args.reference,
                 args.confirmation,
                 args.review_model,
+                args.review_timeout,
             )
         )
         return

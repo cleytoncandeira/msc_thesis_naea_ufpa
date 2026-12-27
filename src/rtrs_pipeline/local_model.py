@@ -418,8 +418,8 @@ def audit_existing(folder, tasks):
         )
 
 
-def api(route, payload=None):
-    conn = http.client.HTTPConnection("127.0.0.1", 11434, timeout=300)
+def api(route, payload=None, timeout=300):
+    conn = http.client.HTTPConnection("127.0.0.1", 11434, timeout=timeout)
     try:
         conn.request(
             "POST" if payload else "GET",

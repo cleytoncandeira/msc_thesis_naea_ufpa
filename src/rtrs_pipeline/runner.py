@@ -141,7 +141,14 @@ def build(source, output, pdfs=None, decisions=None, verify_pdfs=None, reviews=N
         raise
 
 
-def run_all(root, originals, reference=None, confirmation=None, review_model=None):
+def run_all(
+    root,
+    originals,
+    reference=None,
+    confirmation=None,
+    review_model=None,
+    review_timeout=180,
+):
     from . import (
         analytics,
         documentary,
@@ -165,6 +172,16 @@ def run_all(root, originals, reference=None, confirmation=None, review_model=Non
     metrics["analytics"] = analytics.build(root / "full_review")
     metrics["documentary"] = documentary.build(root / "full_review", originals)
     metrics["second_read"] = second_read.build(
-        root / "full_review", originals, review_model
+        root / "full_review", originals, review_model, review_timeout
     )
     return full_review.finish(root, history, metrics, originals)
+
+
+def resume_review(root, originals, model, timeout):
+    from . import second_read
+
+    out = root / "full_review"
+    if not (out / "documentary.csv").is_file():
+        raise SystemExit("Edição incompleta. Execute --all primeiro.")
+    second_read.build(out, originals, model, timeout)
+    return out / "Revisao_RTRS.html"
