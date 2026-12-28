@@ -184,7 +184,7 @@ def resume_review(root, originals, model, timeout, limit=0):
     if not (out / "documentary.csv").is_file():
         raise SystemExit("Edição incompleta. Execute --all primeiro.")
     result = second_read.build(
-        out, originals, model, timeout, limit, panel_only=not model
+        out, originals, model, timeout, limit, panel_only=not model, reuse=True
     )
     if isinstance(result, Path):
         return result

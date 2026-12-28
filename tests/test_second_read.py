@@ -158,3 +158,90 @@ class TestRead(unittest.TestCase):
             self.assertEqual(
                 panel.read_text(encoding="utf8").count("limite de geração"), 5
             )
+
+
+class RuntimeTests(unittest.TestCase):
+    def test_guard_nc(self):
+        from rtrs_pipeline.second_read import classify
+
+        row = {"revised": "SE"}
+        for text in [
+            "As unidades estabeleceram metas.",
+            "Só há cópias de documentos.",
+            "Não há acordo coletivo.",
+            "Salários acima do mínimo.",
+            "Não foram encontradas não conformidades.",
+            "NC: situação anterior corrigida.",
+            "Possível NC: faltou registro.",
+        ]:
+            classify(row, "NC", "teste", text)
+            self.assertEqual((row["model_raw"], row["model_result"]), ("NC", "revisar"))
+        classify(row, "NC", "teste", "Não conformidade: faltou registro de proteção.")
+        self.assertEqual((row["model_result"], row["revised"]), ("NC", "SE"))
+
+    def test_ingest(self):
+        from unittest.mock import Mock
+
+        from rtrs_pipeline.review_runtime import Journal, ingest
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            prep = Mock(return_value=([{"unit": "privado", "criterion": "1.1"}], {}))
+            with (
+                Journal(out) as log,
+                patch(
+                    "rtrs_pipeline.review_runtime.fingerprint", return_value="a"
+                ) as key,
+            ):
+                for _ in range(2):
+                    self.assertEqual(ingest(out, None, prep, log), prep.return_value)
+                self.assertEqual(prep.call_count, 1)
+                path = out / "review.rtrs"
+                path.write_bytes(path.read_bytes()[:-4])
+                ingest(out, None, prep, log)
+                key.return_value = "b"
+                ingest(out, None, prep, log)
+                self.assertEqual(prep.call_count, 3)
+            self.assertNotIn("privado", (out / "review.jsonl").read_text())
+
+    @patch("rtrs_pipeline.second_read.chat")
+    def test_memory_resume(self, chat):
+        from rtrs_pipeline.second_read import run_queue
+        from rtrs_pipeline.storage import read
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "full_review"
+            out.mkdir()
+            rows = [
+                {
+                    "criterion": "1.1",
+                    "year": "2020",
+                    "model_result": "",
+                    "model_reason": "",
+                    "model_raw": "",
+                    "model_control": "",
+                    "quote": "",
+                }
+                for _ in range(2)
+            ]
+            jobs = [
+                ({"passage": "Trecho para controle " + str(i)}, row)
+                for i, row in enumerate(rows)
+            ]
+            chat.return_value = {"message": {"content": '{"status":"NC","trecho":1}'}}
+            with (
+                patch(
+                    "rtrs_pipeline.review_runtime.memory",
+                    side_effect=[{"available_mb": 99999, "rss_mb": 1}]
+                    + [{"available_mb": 0, "rss_mb": 1}] * 2,
+                ),
+                self.assertRaisesRegex(SystemExit, "memória"),
+            ):
+                run_queue(out, "test", "sha", jobs, rows, 30)
+            self.assertEqual(
+                [r["model_result"] for r in read(out / "second_read.partial.csv")],
+                ["revisar", ""],
+            )
+            run_queue(out, "test", "sha", jobs, rows, 30)
+            self.assertEqual(chat.call_count, 2)
+            self.assertTrue(all(x["model_control"] == "nc_sem_suporte" for x in rows))

@@ -12,6 +12,7 @@ from pathlib import Path
 from .analytics import balance
 from .domain import norm
 from .local_model import api
+from .review_runtime import Journal, guard, ingest, stream
 from .storage import read, write
 
 
@@ -46,15 +47,15 @@ def specific(k, t):
     return ""
 
 
-def build(out, originals, model=None, timeout=180, limit=0, panel_only=False):
+def prepare(out, originals):
     print("Revisão documental | conferindo fontes locais...", flush=True)
     from .semantic_review import check_pages
 
     history = out.parent / "nc_history"
-    ev = {x["source_id"]: x["event_id"] for x in read(history / "event_sources.csv")}
+    ev = {x["source_id"]: x["event_id"] for x in stream(history / "event_sources.csv")}
     records = [
         x
-        for x in read(history / "sources.csv")
+        for x in stream(history / "sources.csv")
         if x["source"] == "table"
         and x["scope_hint"] == "production"
         and x["block_hint"]
@@ -66,9 +67,9 @@ def build(out, originals, model=None, timeout=180, limit=0, panel_only=False):
         if x["match"]
         for i in x["indicators"].split()
     }
-    links = {x["event_id"]: x for x in read(out / "event_links.csv")}
+    links = {x["event_id"]: x for x in stream(out / "event_links.csv")}
     events = defaultdict(list)
-    for e in read(out / "action_history.csv"):
+    for e in stream(out / "action_history.csv"):
         link = links[e["event_id"]]
         if (
             link["stratum"] == "base"
@@ -78,34 +79,17 @@ def build(out, originals, model=None, timeout=180, limit=0, panel_only=False):
         ):
             for k in {i.rsplit(".", 1)[0] for i in e["indicators"].split()}:
                 events[link["observation"], k].append(e)
-    sem = {(x["block_id"], x["criterion_id"]): x for x in read(out / "semantic.csv")}
+    sem = {(x["block_id"], x["criterion_id"]): x for x in stream(out / "semantic.csv")}
     units = {
         (x["unit"], x["criterion"]): x["blocks"].split("|")
-        for x in read(out / "unit_criteria.csv")
+        for x in stream(out / "unit_criteria.csv")
     }
     bank = defaultdict(dict)
-    for x in read(out / "component_review.csv"):
+    for x in stream(out / "component_review.csv"):
         bank[x["version"], x["criterion"]][x["indicator"], x["condition"]] = x[
             "question"
         ]
     rows = read(out / "documentary.csv")
-    digest = ""
-    if model:
-        if not re.fullmatch(r"[\w./-]+:[\w.-]+", model) or "cloud" in model.lower():
-            raise ValueError("Use um modelo local com tag")
-        digest = next(
-            (
-                m["digest"]
-                for m in api("tags", timeout=15)["models"]
-                if m["name"] == model and not m.get("remote_host")
-            ),
-            "",
-        )
-        if not digest:
-            raise ValueError("Modelo local ausente")
-        if api("show", {"model": model}, timeout=30).get("remote_host"):
-            raise ValueError("Modelo remoto")
-    tasks = []
     for x in rows:
         k = x["criterion"]
         key = x["unit"], k
@@ -114,6 +98,8 @@ def build(out, originals, model=None, timeout=180, limit=0, panel_only=False):
             basis=x["reason"],
             event_ids="",
             model_result="",
+            model_raw="",
+            model_control="",
             model_reason="",
             quote="",
         )
@@ -146,11 +132,49 @@ def build(out, originals, model=None, timeout=180, limit=0, panel_only=False):
             and x["reason"] != "divergência entre fontes"
         ):
             x.update(revised="C", basis=specific(k, x["passage"]))
-        if model:
+    return rows, {
+        v + "/" + k: [[i, q] for (i, _), q in d.items()] for (v, k), d in bank.items()
+    }
+
+
+def build(
+    out, originals, model=None, timeout=180, limit=0, panel_only=False, reuse=False
+):
+    with Journal(out) as log:
+        try:
+            rows, bank = ingest(out, originals, prepare, log, refresh=not reuse)
+            guard()
+        except RuntimeError as exc:
+            log("prepare_failed")
+            raise SystemExit(str(exc)) from exc
+        return review(out, rows, bank, model, timeout, limit, panel_only, log)
+
+
+def review(out, rows, bank, model, timeout, limit, panel_only, log):
+    digest = ""
+    if model:
+        if not re.fullmatch(r"[\w./-]+:[\w.-]+", model) or "cloud" in model.lower():
+            raise ValueError("Use um modelo local com tag")
+        digest = next(
+            (
+                m["digest"]
+                for m in api("tags", timeout=15)["models"]
+                if m["name"] == model and not m.get("remote_host")
+            ),
+            "",
+        )
+        if not digest:
+            raise ValueError("Modelo local ausente")
+        if api("show", {"model": model}, timeout=30).get("remote_host"):
+            raise ValueError("Modelo remoto")
+    tasks = []
+    for x in rows:
+        k = x["criterion"]
+        if model and x["status"] == "SE":
             packet = {
                 "version": x["version"],
                 "criterion": k,
-                "questions": [[i, q] for (i, _), q in bank[x["version"], k].items()],
+                "questions": bank.get(x["version"] + "/" + k, []),
                 "passage": x["passage"],
                 "findings": x["findings"],
                 "year": x["year"],
@@ -193,7 +217,20 @@ def build(out, originals, model=None, timeout=180, limit=0, panel_only=False):
                 for x, y in zip(rows, saved, strict=True)
             ):
                 raise SystemExit("Parcial incompatível com a edição atual.")
-            rows = saved
+            for row, old in zip(rows, saved, strict=True):
+                raw = old.get("model_raw") or old["model_result"]
+                if (
+                    raw in REASONS
+                    and len(old["quote"].strip()) >= 15
+                    and old["quote"] in row["passage"]
+                ):
+                    classify(row, raw, old["model_reason"], old["quote"])
+                elif raw:
+                    row.update(
+                        model_result="revisar",
+                        model_reason=old["model_reason"],
+                        model_control="resposta_invalida",
+                    )
         render(panel, scores, rows)
         return panel
     if tasks:
@@ -211,6 +248,7 @@ def build(out, originals, model=None, timeout=180, limit=0, panel_only=False):
             rows,
             timeout,
             checkpoint,
+            log,
         )
         if limit and limit < len(tasks):
             save_csv(partial, rows)
@@ -226,15 +264,29 @@ def build(out, originals, model=None, timeout=180, limit=0, panel_only=False):
 
 
 def render(path, scores, rows):
-    payload = json.dumps([scores, rows], ensure_ascii=False).replace("<", "\\u003c")
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(
+    before, after = (
         Path(__file__)
         .with_name("second_read.html")
         .read_text(encoding="utf8")
-        .replace("/*DATA*/", payload),
-        encoding="utf8",
+        .split("/*DATA*/")
     )
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w", encoding="utf8") as f:
+        f.write(
+            before
+            + "["
+            + json.dumps(scores, ensure_ascii=False).replace("<", "\\u003c")
+            + ",["
+        )
+        for i, row in enumerate(rows):
+            if i:
+                f.write(",")
+            f.write(
+                json.dumps(row, ensure_ascii=False, separators=(",", ":")).replace(
+                    "<", "\\u003c"
+                )
+            )
+        f.write("]]" + after)
     tmp.replace(path)
 
 
@@ -244,9 +296,10 @@ def save_csv(path, rows):
     tmp.replace(path)
 
 
-def run_queue(out, model, digest, tasks, rows, timeout, checkpoint=None):
+def run_queue(out, model, digest, tasks, rows, timeout, checkpoint=None, log=None):
     stats = Counter()
     failures = 0
+    dirty = 0
     partial = out / "second_read.partial.csv"
     start = time.monotonic()
     print(
@@ -256,19 +309,34 @@ def run_queue(out, model, digest, tasks, rows, timeout, checkpoint=None):
     try:
         for i, (packet, row) in enumerate(tasks, 1):
             label = f"[{i}/{len(tasks)}] {row['year']} | critério {row['criterion']}"
+            tick = time.monotonic()
             result = infer(out, model, digest, packet, row, timeout, label)
             stats[result] += 1
+            dirty += int(result != "cache")
+            if row.get("model_control") == "nc_sem_suporte":
+                stats["blocked"] += 1
+            if log:
+                log(
+                    "item",
+                    position=i,
+                    total=len(tasks),
+                    origin=result,
+                    raw=row.get("model_raw", ""),
+                    control=row.get("model_control", ""),
+                    duration_ms=round((time.monotonic() - tick) * 1000),
+                )
             failures = failures + 1 if result == "revisar" else 0
             if result != "cache" or i % 50 == 0 or i == len(tasks):
                 print(
-                    f"{label} | cache {stats['cache']} | novas {stats['nova']} | revisar {stats['revisar']} | {int(time.monotonic() - start)}s",
+                    f"{label} | cache {stats['cache']} | novas {stats['nova']} | inválidas {stats['revisar']} | NC retidas {stats['blocked']} | {int(time.monotonic() - start)}s",
                     flush=True,
                 )
             if result == "revisar":
                 print("Motivo da revisão — " + row["model_reason"], flush=True)
-            if i == 1 or i % 50 == 0:
+            if dirty and (i == 1 or i % 50 == 0):
+                dirty = 0
                 save_csv(partial, rows)
-                if checkpoint:
+                if checkpoint and (i == 1 or i % 250 == 0):
                     checkpoint()
             if failures >= 5:
                 raise RuntimeError(
@@ -281,14 +349,18 @@ def run_queue(out, model, digest, tasks, rows, timeout, checkpoint=None):
         RuntimeError,
         http.client.HTTPException,
     ) as exc:
+        if log:
+            log("pause", position=i, error=type(exc).__name__, counts=dict(stats))
         save_csv(partial, rows)
         if checkpoint:
             checkpoint()
         raise SystemExit(
             f"Revisão pausada {label} | {type(exc).__name__} {exc}. Parcial em {partial}. Confira ollama ps e repita o comando. Cache preservado."
         ) from exc
+    if log:
+        log("queue_done", counts=dict(stats))
     print(
-        f"Revisão concluída | {len(tasks)} posições | {stats['revisar']} para conferir.",
+        f"Revisão concluída | {len(tasks)} posições | {stats['revisar']} inválidas | {stats['blocked']} NC retidas para conferir.",
         flush=True,
     )
 
@@ -369,6 +441,7 @@ def infer(out, model, digest, packet, row, timeout=180, label=""):
         except ValueError:
             cached = False
     if not cached:
+        guard()
         print(f"{label} | consultando {model}...", flush=True)
     try:
         if not cached:
@@ -387,12 +460,18 @@ def infer(out, model, digest, packet, row, timeout=180, label=""):
                 raise RuntimeError(f"Cache inválido em {f}")
             raise ValueError("citação ou resposta inválida")
     except (ValueError, KeyError, TypeError) as exc:
-        row.update(model_result="revisar", model_reason=str(exc)[:150])
+        row.update(
+            model_result="revisar",
+            model_control="resposta_invalida",
+            model_raw="",
+            quote="",
+            model_reason=str(exc)[:150],
+        )
         return "revisar"
     if not cached:
         f.with_suffix(".tmp").write_text(json.dumps(a), encoding="utf8")
         f.with_suffix(".tmp").replace(f)
-    row.update(model_result=a["status"], model_reason=a["reason"], quote=a["quote"])
+    classify(row, a["status"], a["reason"], a["quote"])
     return "cache" if cached else "nova"
 
 
@@ -450,3 +529,31 @@ def decode_selection(reply, segments):
         "quote": segments[i - 1],
         "reason": f"{REASONS[status]} · trecho {i} (rótulo automático)",
     }
+
+
+def classify(row, raw, reason, quote):
+    """Filter only. Never modify the documentary decision."""
+    text = norm(quote)
+    marker = r"(?:nao[ -]+conformidade|nc)\b"
+    explicit = re.search(
+        r"(?:^"
+        + marker
+        + r"\s*[:\-]\s*\w|^(?:foi |ficou )?(?:verificad[oa]|registrad[oa]|constatad[oa]|identificad[oa]|aberta|emitida) (?:uma |a )?"
+        + marker
+        + r")",
+        text,
+    )
+    uncertain = re.search(
+        r"\b(?:anterior\w*|histor\w*|encerrad\w*|sanad\w*|corrigid\w*|fechad\w*|possivel|hipotetica|nenhuma|nao ha|nao houve|nao se aplica|nao foi (?:constat|identific|verific)|sem nc|caso|se houver)",
+        text,
+    )
+    blocked = raw == "NC" and (not explicit or uncertain)
+    row.update(
+        model_raw=raw,
+        model_result="revisar" if blocked else raw,
+        model_reason=reason,
+        quote=quote,
+        model_control="nc_sem_suporte"
+        if blocked
+        else ("nc_explicita_revisar_vinculo" if raw == "NC" else "sugestao"),
+    )
