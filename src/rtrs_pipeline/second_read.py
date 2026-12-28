@@ -180,24 +180,7 @@ def review(out, rows, bank, model, timeout, limit, panel_only, log):
                 "year": x["year"],
             }
             tasks.append((packet, x))
-    groups = defaultdict(list)
-    for x in rows:
-        for year in ["Total", x["year"]]:
-            for k in ["Todos", x["criterion"]]:
-                groups[year, k].append(x)
-    scores = []
-    for (y, k), g in sorted(groups.items()):
-        tally = Counter(r["revised"] for r in g)
-        scores.append(
-            {
-                "year": y,
-                "criterion": k,
-                **{s: tally[s] for s in ["C", "NC", "NA", "SE"]},
-                "previous": balance(Counter(r["status"] for r in g))["score"],
-                "conservative": balance(tally)["score"],
-                "observed": balance({"C": tally["C"], "NC": tally["NC"]})["score"],
-            }
-        )
+    scores = score_rows(rows)
     panel = out / "Revisao_RTRS.partial.html"
     partial = out / "second_read.partial.csv"
     if panel_only:
@@ -606,3 +589,25 @@ def classify(row, raw, reason, quote):
         if blocked
         else ("nc_explicita_revisar_vinculo" if raw == "NC" else "sugestao"),
     )
+
+
+def score_rows(rows):
+    groups = defaultdict(list)
+    for x in rows:
+        for year in ["Total", x["year"]]:
+            for k in ["Todos", x["criterion"]]:
+                groups[year, k].append(x)
+    scores = []
+    for (y, k), g in sorted(groups.items()):
+        tally = Counter(r["revised"] for r in g)
+        scores.append(
+            {
+                "year": y,
+                "criterion": k,
+                **{s: tally[s] for s in ["C", "NC", "NA", "SE"]},
+                "previous": balance(Counter(r["status"] for r in g))["score"],
+                "conservative": balance(tally)["score"],
+                "observed": balance({"C": tally["C"], "NC": tally["NC"]})["score"],
+            }
+        )
+    return scores

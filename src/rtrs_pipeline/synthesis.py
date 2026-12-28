@@ -50,7 +50,32 @@ def check_scores(rows, scores):
         )
 
 
-def sources(out):
+def needs_rebuild(out):
+    return not all(
+        (out / name).is_file() for name in ("second_read.csv", "second_scores.csv")
+    )
+
+
+def baseline(out, folder, originals, rebuild):
+    if rebuild:
+        from . import second_read
+
+        print(
+            "Segunda leitura incompleta · recalculando a base documental sem Ollama. Piloto preservado.",
+            flush=True,
+        )
+        guard()
+        rows, _ = second_read.prepare(out, originals)
+        require(bool(rows), "base documental vazia")
+        save(folder, "second_read", rows)
+        save(folder, "second_scores", second_read.score_rows(rows))
+    path = folder if rebuild else out
+    rows = read(path / "second_read.csv")
+    check_scores(rows, read(path / "second_scores.csv"))
+    return rows
+
+
+def sources(out, rebuild):
     files = [
         out / (s + ".csv")
         for s in (
@@ -58,8 +83,6 @@ def sources(out):
             "versions",
             "units",
             "unit_criteria",
-            "second_read",
-            "second_scores",
             "component_review",
             "identity_coverage",
             "event_links",
@@ -68,7 +91,26 @@ def sources(out):
         )
     ]
     files.extend([out.parent / "profiles.csv", out.parent / "audit_blocks/blocks.csv"])
+    if rebuild:
+        files.extend(
+            out.parent / "nc_history" / name
+            for name in ("sources.csv", "event_sources.csv")
+        )
+    else:
+        files.extend(out / name for name in ("second_read.csv", "second_scores.csv"))
+    missing = [str(p.relative_to(out.parent)) for p in files if not p.is_file()]
+    if missing:
+        raise SystemExit(
+            "Edição incompleta. Faltam "
+            + ", ".join(missing)
+            + ". Execute pipeline.py --all sem --review-model antes da síntese."
+        )
     base = Path(__file__).parent
+    if rebuild:
+        files.extend(
+            base / name
+            for name in ("second_read.py", "analytics.py", "semantic_review.py")
+        )
     files.extend(
         [
             base / x
@@ -127,7 +169,7 @@ def compare(reports, details, folder):
     save(folder, "benchmarks", reports)
 
 
-def search(root, folder, originals, log):
+def search(root, folder, originals, log, rows):
     out = root / "full_review"
     topics = catalog()
     bank = compile_bank(topics)
@@ -319,8 +361,6 @@ def search(root, folder, originals, log):
         "inventário incompleto",
     )
     compare(reports, details, folder)
-    rows = read(out / "second_read.csv")
-    check_scores(rows, read(out / "second_scores.csv"))
     require(len(rows) == len(unitkeys) == 28 * len(units), "matriz incompleta")
     base = {(x["unit"], x["criterion"]): x for x in read(out / "documentary.csv")}
     result = []
@@ -375,11 +415,19 @@ def search(root, folder, originals, log):
 
 def build(root, originals, adjudication=None):
     out = root / "full_review"
+    if not out.is_dir():
+        raise SystemExit(
+            "Edição sem full_review. Execute pipeline.py --all sem --review-model primeiro."
+        )
     with Journal(out) as log, TemporaryDirectory(dir=out) as tmp:
         folder = Path(tmp)
-        inputs = sources(out)
-        result, reports, meta = search(root, folder, originals, log)
-        annexes(out, folder, result, meta, adjudication)
+        rebuild = needs_rebuild(out)
+        inputs = sources(out, rebuild)
+        rows = baseline(out, folder, originals, rebuild)
+        log("baseline", rebuilt=rebuild, rows=len(rows))
+        result, reports, meta = search(root, folder, originals, log, rows)
+        meta["baseline"] = "rebuilt_offline" if rebuild else "existing"
+        annexes(out, folder, result, meta, adjudication, rows)
         page = "Sintese_RTRS.html"
         template = Path(__file__).with_name("synthesis.html").read_text(encoding="utf8")
         index, quotes = panel_data(folder, reports)
@@ -391,7 +439,7 @@ def build(root, originals, adjudication=None):
         (folder / page).write_text(
             template.replace("/*DATA*/", payload), encoding="utf8"
         )
-        require(inputs == sources(out), "entradas alteradas")
+        require(inputs == sources(out, rebuild), "entradas alteradas")
         print(json.dumps(meta, ensure_ascii=False))
         meta["inputs"] = inputs
         meta["files"] = {p.name: digest(p) for p in sorted(folder.iterdir())}
@@ -454,7 +502,7 @@ def evaluation(predictions, labels):
     }
 
 
-def annexes(out, folder, result, meta, adjudication):
+def annexes(out, folder, result, meta, adjudication, rows):
     # Candidate identity is never a key. Preserve group and subcontractor distinctions.
     identities = read(out / "identity_coverage.csv")
     links = {x["event_id"]: x for x in read(out / "event_links.csv")}
@@ -493,7 +541,7 @@ def annexes(out, folder, result, meta, adjudication):
         )
     sample = []
     pred = {}
-    for r in read(out / "second_read.csv"):
+    for r in rows:
         if r["unit"] not in selected:
             continue
         key = hashlib.sha256(

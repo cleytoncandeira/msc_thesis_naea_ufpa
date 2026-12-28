@@ -30,3 +30,9 @@ O comando faz uma passagem pelos blocos elegíveis e termina. O leitor de PDFs c
 Regressão privada da síntese em 355 blocos. As tabelas second_read.csv e second_scores.csv ficaram idênticas byte a byte. A nova matriz manteve 3.360 posições. O inventário de 79.910 elementos foi reconciliado com component_review.csv. Os resultados de busca podem mudar devido à expansão para todos os critérios, limites de palavras e confirmação da página. Os documentos sem rota elegível não são projetados para essa matriz.
 
 Na fila opcional --review-model, o log amostra CPU do sistema, RSS dos processos Ollama e VRAM do modelo quando disponível. eta_no_cache_s extrapola a duração recente sem assumir novos acertos de cache. Os lotes de gravação de CSV variam entre 1 e 50. Cinco propostas iguais seguidas disparam um aviso de concentração, sem transformar repetição em erro ou prova.
+
+### Retomada após piloto
+
+Se faltar second_read.csv ou second_scores.csv, --synthesis recompõe os dois pela mesma regra documental da segunda leitura, sem chamadas ao modelo. Os dois arquivos reconstruídos ficam somente na nova pasta da síntese. O manifesto identifica essa origem como rebuilt_offline. A execução preserva o parcial, o cache e qualquer arquivo final remanescente. Não renomeie arquivos parciais. Quando os dois finais existem, a síntese verifica e usa o par existente. Se faltarem insumos anteriores, consulte a lista exibida antes de executar --all sem modelo.
+
+Na regressão sem os dois finais, as 3.360 linhas mantiveram os valores de todas as colunas anteriores de second_read.csv. As 261 linhas de second_scores.csv e os arquivos matrix, trace, blind, benchmarks, examples e elements permaneceram idênticos byte a byte. O manifesto e o HTML identificam a origem da base.

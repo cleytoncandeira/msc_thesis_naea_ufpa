@@ -100,3 +100,55 @@ class SynthesisTests(unittest.TestCase):
             evaluation(pred, refs)
         with self.assertRaises(ValueError):
             check_scores([{"revised": "SE", "criterion": "1.1", "year": "2020"}], [])
+
+
+class BaselineTests(unittest.TestCase):
+    def test_pilot_recovery(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from rtrs_pipeline.synthesis import baseline, needs_rebuild
+
+        row = {"year": "2024", "criterion": "1.1", "status": "SE", "revised": "NC"}
+        for missing in (
+            {"second_read.csv"},
+            {"second_scores.csv"},
+            {"second_read.csv", "second_scores.csv"},
+            set(),
+        ):
+            with self.subTest(missing=missing), TemporaryDirectory() as tmp:
+                out = Path(tmp)
+                stage = out / "stage"
+                stage.mkdir()
+                pilot = out / "second_read.partial.csv"
+                pilot.write_bytes(b"piloto")
+                with (
+                    patch(
+                        "rtrs_pipeline.second_read.prepare", return_value=([row], {})
+                    ) as prepare,
+                    patch("rtrs_pipeline.second_read.api", side_effect=AssertionError),
+                    patch("rtrs_pipeline.second_read.chat", side_effect=AssertionError),
+                ):
+                    baseline(out, out, None, True)
+                    prepare.reset_mock()
+                    for name in missing:
+                        (out / name).unlink()
+                    before = {p.name: p.read_bytes() for p in out.glob("*.csv")}
+                    rebuild = needs_rebuild(out)
+                    self.assertEqual(rebuild, bool(missing))
+                    self.assertEqual(baseline(out, stage, None, rebuild), [row])
+                    self.assertEqual(prepare.call_count, int(bool(missing)))
+                    self.assertEqual(
+                        before, {p.name: p.read_bytes() for p in out.glob("*.csv")}
+                    )
+
+    def test_missing_source_message(self):
+        from tempfile import TemporaryDirectory
+
+        from rtrs_pipeline.synthesis import sources
+
+        with (
+            TemporaryDirectory() as tmp,
+            self.assertRaisesRegex(SystemExit, "documentary.csv"),
+        ):
+            sources(Path(tmp) / "full_review", True)
