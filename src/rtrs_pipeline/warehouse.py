@@ -274,41 +274,61 @@ def build(root, stamp):
         db.execute("""CREATE VIEW event_review AS SELECT c.candidate_id,c.block_id,c.criterion_id,c.segment,m.indicator,
                  m.register_id,m."check" AS link_check,r.description,r.action_or_evidence
                  FROM candidates c LEFT JOIN matches m USING(candidate_id) LEFT JOIN registers r USING(register_id)""")
-        company_data = companies.build(db, root)
+        companies.build(db, root)
         companies.registry(db, root)
-        company_data["versions"] = score_audit.build(db, root)
+        score_audit.build(db, root)
         analysis.build(db, root)
-        company_data["results"] = semantic.build(db, root)
-        company_data["severity"] = db.execute(
-            "select severity,sum(register_rows) from nc_summary group by 1 order by 2 desc"
-        ).fetchall()
-        company_data["validated"] = db.execute(
-            "select * from entity_scores order by 1"
-        ).fetchall()
-        company_data["screen"] = db.sql(
-            "select block_id,indicator,criterion_id,marker_page,candidate_mentions,finding_mentions from indicator_screen where candidate_mentions>0 order by block_id,indicator"
-        ).fetchall()
-        company_data["version_lines"] = db.sql(
-            "select block_id,source_lines from block_version"
-        ).fetchall()
+        semantic.build(db, root)
         counts = {
             name: db.execute(f"SELECT count(*) FROM {name}").fetchone()[0]
             for (name,) in db.execute("SHOW TABLES").fetchall()
         }
-        queries = [
-            "SELECT pdf,pages,blocks,positions,extracted FROM coverage ORDER BY pages DESC",
-            "SELECT b.pdf,b.block_id,b.start_page,b.last_code_page,i.organization_candidate,i.date_raw,i.certificate,i.source,i.candidate_count FROM blocks b JOIN identity_labels i USING(block_id)",
-            'SELECT e.block_id,e.criterion_id,e.marker_page,e.candidate,e.flags,e.possible_continuation,s."group" FROM evidence e JOIN signals s USING(block_id,criterion_id)',
-            "SELECT block_id,criterion_id,marker_page,segment,indicators,farm_hints,signal,candidate_id FROM candidates",
-            "SELECT pdf,page,indicator_raw,level_terms,description,action_or_evidence,scope_hint,farm_heading_hint,register_id,flags FROM registers",
-            'SELECT candidate_id,register_id,indicator,"check" FROM matches',
-        ]
-        data = [db.execute(q).fetchall() for q in queries]
+        page = dashboard(db, stamp)
     (root / "counts.json").write_text(json.dumps(counts, indent=2), encoding="utf8")
+    (root / "Observatorio_RTRS.html").write_text(page, encoding="utf8")
+
+
+def dashboard(db, stamp):
+    """Recreate the offline explorer from an existing warehouse without writes."""
+    company_data = {
+        name: db.execute("SELECT * FROM " + name + " ORDER BY 1,2").fetchall()
+        for name in (
+            "company_stats",
+            "company_criteria",
+            "historical_companies",
+            "historical_rows",
+            "org_map",
+        )
+    }
+    company_data["versions"] = db.sql(
+        "select * from score_readiness order by block_id"
+    ).fetchall()
+    company_data["results"] = db.sql(
+        "select r.block_id,r.criterion_id,r.status,r.reason,r.stage,r.origin,case when r.origin<>'original' then r.passage end,r.version_hint,r.possible_blank from results r order by 1,2"
+    ).fetchall()
+    company_data["severity"] = db.execute(
+        "select severity,sum(register_rows) from nc_summary group by 1 order by 2 desc"
+    ).fetchall()
+    company_data["validated"] = db.execute(
+        "select * from entity_scores order by 1"
+    ).fetchall()
+    company_data["screen"] = db.sql(
+        "select block_id,indicator,criterion_id,marker_page,candidate_mentions,finding_mentions from indicator_screen where candidate_mentions>0 order by block_id,indicator"
+    ).fetchall()
+    company_data["version_lines"] = db.sql(
+        "select block_id,source_lines from block_version"
+    ).fetchall()
+    queries = [
+        "SELECT pdf,pages,blocks,positions,extracted FROM coverage ORDER BY pages DESC",
+        "SELECT b.pdf,b.block_id,b.start_page,b.last_code_page,i.organization_candidate,i.date_raw,i.certificate,i.source,i.candidate_count FROM blocks b JOIN identity_labels i USING(block_id)",
+        'SELECT e.block_id,e.criterion_id,e.marker_page,e.candidate,e.flags,e.possible_continuation,s."group" FROM evidence e JOIN signals s USING(block_id,criterion_id)',
+        "SELECT block_id,criterion_id,marker_page,segment,indicators,farm_hints,signal,candidate_id FROM candidates",
+        "SELECT pdf,page,indicator_raw,level_terms,description,action_or_evidence,scope_hint,farm_heading_hint,register_id,flags FROM registers",
+        'SELECT candidate_id,register_id,indicator,"check" FROM matches',
+    ]
+    data = [db.execute(q).fetchall() for q in queries]
     payload = json.dumps(
         [stamp, *data, company_data], ensure_ascii=False, separators=(",", ":")
     ).replace("<", r"\u003c")
     html = Path(__file__).with_name("dashboard.html").read_text(encoding="utf8")
-    (root / "Observatorio_RTRS.html").write_text(
-        html.replace("__DATA__", payload), encoding="utf8"
-    )
+    return html.replace("__DATA__", payload)

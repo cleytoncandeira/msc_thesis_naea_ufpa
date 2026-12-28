@@ -1,3 +1,4 @@
 PyMuPDF==1.26.6
 duckdb==2.0.1
 psutil>=5.9,<8
+numpy>=1.26,<3

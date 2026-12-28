@@ -195,3 +195,9 @@ def synthesize(root, originals, adjudication=None):
     from . import synthesis
 
     return synthesis.build(root, originals, adjudication)
+
+
+def observatory(root):
+    from .observatory import build as integrate
+
+    return integrate(root)

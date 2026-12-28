@@ -40,6 +40,11 @@ def main():
     )
     src.add_argument("--open", action="store_true")
     src.add_argument(
+        "--observatory",
+        action="store_true",
+        help="Gerar e abrir o HTML unificado da síntese atual",
+    )
+    src.add_argument(
         "--all", action="store_true", help="Conferir a última edição e os originais"
     )
     parser.add_argument(
@@ -119,6 +124,14 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
+    if args.observatory:
+        from rtrs_pipeline.runner import observatory
+
+        page = observatory(dest / (dest / "LATEST").read_text().strip())
+        print(page)
+        if not args.no_browser:
+            webbrowser.open(page.as_uri())
+        return
     if args.synthesis:
         from rtrs_pipeline.runner import synthesize
 
@@ -201,6 +214,8 @@ def main():
         )
     )
     page = folder / "Observatorio_RTRS.html"
+    if args.open and (folder / "Observatorio_Integrado_RTRS.html").is_file():
+        page = folder / "Observatorio_Integrado_RTRS.html"
     if not page.is_file():
         raise FileNotFoundError(page)
     print(page)
