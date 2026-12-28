@@ -45,11 +45,7 @@ class TestRead(unittest.TestCase):
             infer(Path(tmp) / "out", "test", "m", p, a)
             self.assertEqual(a["model_result"], "revisar")
             chat.return_value = {
-                "message": {
-                    "content": json.dumps(
-                        {"status": "SE", "quote": p["passage"], "reason": "x"}
-                    )
-                }
+                "message": {"content": json.dumps({"status": "SE", "trecho": 1})}
             }
             for _ in range(2):
                 infer(Path(tmp) / "out", "test", "m", p, a)
@@ -101,8 +97,7 @@ class TestRead(unittest.TestCase):
                         "content": json.dumps(
                             {
                                 "status": "SE",
-                                "reason": "motivo",
-                                "quote": jobs[i][0]["passage"],
+                                "trecho": 1,
                             }
                         )
                     }
@@ -119,3 +114,47 @@ class TestRead(unittest.TestCase):
             run_queue(out, "model", "digest", jobs, rows, 30)
             self.assertEqual(chat.call_count, 4)
             self.assertTrue(all(r["model_result"] == "SE" for r in rows))
+
+    def test_index_selection(self):
+        from rtrs_pipeline.second_read import compact_request, decode_selection
+
+        request, parts = compact_request(
+            "qwen3:8b",
+            {"passage": "Um relato longo de teste. Outro relato da auditoria."},
+        )
+        self.assertEqual(request["format"]["properties"]["trecho"]["enum"], [1, 2])
+        self.assertEqual(
+            decode_selection({"trecho": 2, "status": "SE"}, parts)["quote"],
+            "Outro relato da auditoria.",
+        )
+        for value in [0, 3, True, "2"]:
+            with self.assertRaises(ValueError):
+                decode_selection({"status": "C", "trecho": value}, parts)
+
+    @patch(
+        "rtrs_pipeline.second_read.chat", side_effect=ValueError("limite de geração")
+    )
+    def test_rejected_panel(self, chat):
+        from rtrs_pipeline.second_read import render, run_queue
+
+        with TemporaryDirectory() as t:
+            out = Path(t)
+            rows = [
+                {
+                    "year": "2024",
+                    "criterion": str(i),
+                    "quote": "",
+                    "model_reason": "",
+                    "model_result": "",
+                }
+                for i in range(5)
+            ]
+            jobs = [({"passage": "Texto longo de teste."}, r) for r in rows]
+            panel = out / "partial.html"
+            with self.assertRaises(SystemExit):
+                run_queue(
+                    out, "q", "digest", jobs, rows, 30, lambda: render(panel, [], rows)
+                )
+            self.assertEqual(
+                panel.read_text(encoding="utf8").count("limite de geração"), 5
+            )

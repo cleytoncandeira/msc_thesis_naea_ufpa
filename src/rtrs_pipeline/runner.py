@@ -177,11 +177,15 @@ def run_all(
     return full_review.finish(root, history, metrics, originals)
 
 
-def resume_review(root, originals, model, timeout):
+def resume_review(root, originals, model, timeout, limit=0):
     from . import second_read
 
     out = root / "full_review"
     if not (out / "documentary.csv").is_file():
         raise SystemExit("Edição incompleta. Execute --all primeiro.")
-    second_read.build(out, originals, model, timeout)
+    result = second_read.build(
+        out, originals, model, timeout, limit, panel_only=not model
+    )
+    if isinstance(result, Path):
+        return result
     return out / "Revisao_RTRS.html"

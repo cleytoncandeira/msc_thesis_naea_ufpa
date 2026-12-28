@@ -79,7 +79,7 @@ def main():
     src.add_argument(
         "--review-only",
         action="store_true",
-        help="Retomar a revisão Ollama da edição LATEST",
+        help="Abrir edição parcial sem modelo ou retomar com --review-model",
     )
     parser.add_argument(
         "--review-timeout",
@@ -87,11 +87,19 @@ def main():
         default=180,
         help="Segundos de inatividade do Ollama",
     )
+    parser.add_argument(
+        "--review-limit",
+        type=int,
+        default=0,
+        help="Limite de posições com --review-only, zero para todas",
+    )
     args = parser.parse_args()
     if args.review_timeout <= 0:
         parser.error("Tempo deve ser positivo")
-    if args.review_only and not args.review_model:
-        parser.error("Informe --review-model")
+    if args.review_limit < 0 or (
+        args.review_limit and not (args.review_only and args.review_model)
+    ):
+        parser.error("Use limite positivo com --review-only e --review-model")
     if args.review_model and not (args.all or args.review_only):
         parser.error("--review-model requer --all ou --review-only")
     if args.reference and not args.all:
@@ -109,6 +117,7 @@ def main():
                 args.verify_pdfs or ROOT / "data/external_data/audit_reports",
                 args.review_model,
                 args.review_timeout,
+                args.review_limit,
             )
         )
         return
