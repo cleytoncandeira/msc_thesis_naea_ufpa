@@ -176,3 +176,17 @@ def ingest(out, originals, prepare, log, refresh=False):
         flush=True,
     )
     return rows, bank
+
+
+def resources():
+    """Best-effort local sampling. Unsupported GPU metrics remain null."""
+    rss = 0
+    for proc in psutil.process_iter(["name", "memory_info"]):
+        if "ollama" in (proc.info["name"] or "").lower() and proc.info["memory_info"]:
+            rss += proc.info["memory_info"].rss
+    return {"ollama_rss_mb": rss // MB, "cpu_pct": psutil.cpu_percent()}
+
+
+def cadence(seconds):
+    """Target two minutes between tabular checkpoints, with a bounded queue."""
+    return max(1, min(50, int(120 / max(0.1, seconds))))

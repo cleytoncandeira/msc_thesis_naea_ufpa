@@ -189,3 +189,9 @@ def resume_review(root, originals, model, timeout, limit=0):
     if isinstance(result, Path):
         return result
     return out / "Revisao_RTRS.html"
+
+
+def synthesize(root, originals, adjudication=None):
+    from . import synthesis
+
+    return synthesis.build(root, originals, adjudication)

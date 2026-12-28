@@ -245,3 +245,10 @@ class RuntimeTests(unittest.TestCase):
             run_queue(out, "test", "sha", jobs, rows, 30)
             self.assertEqual(chat.call_count, 2)
             self.assertTrue(all(x["model_control"] == "nc_sem_suporte" for x in rows))
+
+
+class QueueTimingTests(unittest.TestCase):
+    def test_cadence(self):
+        from rtrs_pipeline.review_runtime import cadence
+
+        self.assertEqual([cadence(t) for t in (0, 10, 300)], [50, 12, 1])

@@ -93,7 +93,19 @@ def main():
         default=0,
         help="Limite de posições com --review-only, zero para todas",
     )
+    src.add_argument(
+        "--synthesis",
+        action="store_true",
+        help="Consolidar microanálise e benchmarks locais após --all",
+    )
+    parser.add_argument(
+        "--adjudication",
+        type=Path,
+        help="Referência externa da amostra cega da síntese",
+    )
     args = parser.parse_args()
+    if args.adjudication and not args.synthesis:
+        parser.error("--adjudication exige --synthesis")
     if args.review_timeout <= 0:
         parser.error("Tempo deve ser positivo")
     if args.review_limit < 0 or (
@@ -107,6 +119,18 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
+    if args.synthesis:
+        from rtrs_pipeline.runner import synthesize
+
+        folder = dest / (dest / "LATEST").read_text().strip()
+        print(
+            synthesize(
+                folder,
+                args.verify_pdfs or ROOT / "data/external_data/audit_reports",
+                args.adjudication,
+            )
+        )
+        return
     if args.review_only:
         from rtrs_pipeline.runner import resume_review
 

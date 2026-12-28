@@ -12,7 +12,7 @@ from pathlib import Path
 from .analytics import balance
 from .domain import norm
 from .local_model import api
-from .review_runtime import Journal, guard, ingest, stream
+from .review_runtime import Journal, cadence, guard, ingest, resources, stream
 from .storage import read, write
 
 
@@ -300,6 +300,10 @@ def run_queue(out, model, digest, tasks, rows, timeout, checkpoint=None, log=Non
     stats = Counter()
     failures = 0
     dirty = 0
+    previous = ""
+    streak = 0
+    average = 0
+    batch = 50
     partial = out / "second_read.partial.csv"
     start = time.monotonic()
     print(
@@ -311,13 +315,58 @@ def run_queue(out, model, digest, tasks, rows, timeout, checkpoint=None, log=Non
             label = f"[{i}/{len(tasks)}] {row['year']} | critério {row['criterion']}"
             tick = time.monotonic()
             result = infer(out, model, digest, packet, row, timeout, label)
+            if result != "cache":
+                elapsed = time.monotonic() - tick
+                average = elapsed if not average else average * 0.8 + elapsed * 0.2
+                batch = cadence(average)
+            raw = row.get("model_raw", "")
+            streak = streak + 1 if raw and raw == previous else int(bool(raw))
+            previous = raw
+            if streak == 5:
+                print(
+                    f"Aviso · 5 propostas seguidas de {raw}. Conferir concentração.",
+                    flush=True,
+                )
+                if log:
+                    log("repeated_label", position=i, raw=raw)
             stats[result] += 1
             dirty += int(result != "cache")
             if row.get("model_control") == "nc_sem_suporte":
                 stats["blocked"] += 1
             if log:
+                if i == 1 or i % 25 == 0:
+                    vram = None
+                    try:
+                        entries = api("ps", timeout=2).get("models", [])
+                        vram = next(
+                            (
+                                int(x["size_vram"]) // 1048576
+                                for x in entries
+                                if x.get("name") == model
+                                and x.get("size_vram") is not None
+                            ),
+                            None,
+                        )
+                    except (
+                        OSError,
+                        RuntimeError,
+                        ValueError,
+                        TypeError,
+                        http.client.HTTPException,
+                    ):
+                        pass
+                    log(
+                        "resources",
+                        model_digest=digest,
+                        model_vram_mb=vram,
+                        **resources(),
+                    )
                 log(
                     "item",
+                    eta_no_cache_s=round(average * (len(tasks) - i))
+                    if average
+                    else None,
+                    batch=batch,
                     position=i,
                     total=len(tasks),
                     origin=result,
@@ -333,7 +382,7 @@ def run_queue(out, model, digest, tasks, rows, timeout, checkpoint=None, log=Non
                 )
             if result == "revisar":
                 print("Motivo da revisão — " + row["model_reason"], flush=True)
-            if dirty and (i == 1 or i % 50 == 0):
+            if dirty and (i == 1 or dirty >= batch or i % 250 == 0):
                 dirty = 0
                 save_csv(partial, rows)
                 if checkpoint and (i == 1 or i % 250 == 0):
