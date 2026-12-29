@@ -86,6 +86,7 @@ def screen(folder, targets, catalog):
                         "date": r["date"],
                         "scene": k,
                         "valid_pct": pc,
+                        "excluded_ha": round(int((mask & ~valid).sum()) * 0.04, 2),
                         "water_ha": round(int((mask & (a == 6)).sum()) * 0.04, 2),
                     }
                 )
@@ -105,8 +106,16 @@ def aggregate(scenes, mm):
             "datas insuficientes",
         )
         obs = [x["water_ha"] for x in rows if x["valid_pct"] >= 95]
+        upper = [
+            r["water_ha"] + r["excluded_ha"]
+            for r in rows
+            if r["valid_pct"] >= 95 and "excluded_ha" in r
+        ]
         result.append(
             {
+                "water_max": round(float(np.median(upper)), 3)
+                if upper and len(upper) == len(obs)
+                else None,
                 "uid": u,
                 "year": y,
                 "month": m,
@@ -126,7 +135,9 @@ def ecological(cache, gg, features):
     result = []
     fires = {y: np.asarray(a).T for y, a in src.fires(cache, 2017)}
     layers = [
-        x for x in features if x["properties"]["layer"] in ("CAR", "SIGEF", "atual")
+        x
+        for x in features
+        if x["properties"]["layer"] in ("CAR", "SIGEF", "atual", "contexto")
     ]
     for x in layers:
         g = sh.geometry.shape(x["geometry"])
@@ -218,7 +229,27 @@ def inputs(root, folder, sigef):
         if x["properties"]["tile"]
     }
     catalog = json.loads(io.CAT.read_bytes())
-    for u, g in gg.items():
+    extra = {
+        x["properties"]["uid"]: sh.geometry.shape(x["geometry"])
+        for x in features
+        if x["properties"]["layer"] == "contexto"
+    }
+    for u, g in {**gg, **extra}.items():
+        if u in extra:
+            alias = next(
+                (key for key, (poly, tile) in geoms.items() if poly.equals(g)), None
+            )
+            if alias:
+                for row in links:
+                    row["options"] = "|".join(
+                        alias if k == u else k for k in row["options"].split("|")
+                    )
+                    if row["context_id"] == u:
+                        row["context_id"] = alias
+                for x in features:
+                    if x["properties"].get("uid") == u:
+                        x["properties"]["uid"] = alias
+                continue
         for tile in ["XF", "XG", "WF", "XE"]:
             k = next(k for k, r in catalog.items() if r["tile"] == tile)
             with rio.open(cache / "time" / (k + ".tif")) as ds:
@@ -359,6 +390,92 @@ def contrast(folder, catalog, features, tmp):
     return records, photos
 
 
+def same_pixels(mask, images):
+    blank = {
+        "common_pct": None,
+        "july_common": None,
+        "september_common": None,
+        "change": None,
+        "all_pairs": None,
+    }
+    if not images[7] or not images[9]:
+        return blank
+    shared = mask.copy()
+    for a in images[7] + images[9]:
+        shared &= np.isin(a, [4, 5, 6])
+    pct = 100 * shared.sum() / mask.sum()
+    blank["common_pct"] = round(float(pct), 4)
+    if pct < 95:
+        return blank
+    a, b = ([int(((z == 6) & shared).sum()) for z in images[m]] for m in (7, 9))
+    july, september = float(np.median(a)), float(np.median(b))
+    return {
+        "common_pct": blank["common_pct"],
+        "july_common": round(0.04 * july, 3),
+        "september_common": round(0.04 * september, 3),
+        "change": round(0.04 * (september - july), 3),
+        "all_pairs": "queda"
+        if max(b) < min(a)
+        else "alta"
+        if min(b) > max(a)
+        else "sem separação",
+    }
+
+
+def paired(folder, targets, scenes, records):
+    by_key = {}
+    for r in scenes:
+        m = int(r["date"][4:6])
+        if m in (7, 9) and r["valid_pct"] >= 95:
+            by_key.setdefault((r["uid"], int(r["date"][:4]), m), []).append(r["scene"])
+    for rec in records:
+        uid = rec["uid"]
+        _, w, mask, grid = targets[uid]
+        images = {7: [], 9: []}
+        for m, frames in images.items():
+            for k in by_key.get((uid, rec["year"], m), []):
+                with rio.open(folder / (k + ".tif")) as ds:
+                    require(ds.transform == grid, "grade incompatível")
+                    frames.append(ds.read(1, window=w))
+        rec.update(same_pixels(mask, images))
+
+
+def seasonal(monthly):
+    periods = {}
+    for r in monthly:
+        if r["month"] in (7, 9):
+            pair = periods.setdefault((r["uid"], r["year"]), {})
+            require(r["month"] not in pair, "mês repetido")
+            pair[r["month"]] = r
+    records = []
+    for (uid, y), pair in sorted(periods.items()):
+        require(set(pair) == {7, 9}, "par sazonal incompleto")
+        j, s = pair[7], pair[9]
+        full = min(j["accepted"], s["accepted"]) == 2
+        state = "sem par"
+        if all(r["water_max"] is not None for r in (j, s)):
+            state = (
+                "queda"
+                if s["water_max"] < j["water_ha"]
+                else "alta"
+                if j["water_max"] < s["water_ha"]
+                else "indistinguível"
+            )
+        records.append(
+            {
+                "uid": uid,
+                "year": y,
+                "full": full,
+                "july": j["water_ha"],
+                "july_upper": j["water_max"],
+                "september": s["water_ha"],
+                "september_upper": s["water_max"],
+                "direction": state,
+            }
+        )
+    return records
+
+
 def build(root, folder, sigef):
     print("Verificando o catálogo e o cache de cenas públicas", flush=True)
     require(sigef.is_file(), "informe --sigef com o arquivo de parcelas")
@@ -371,9 +488,24 @@ def build(root, folder, sigef):
             hashes[k] = digest(cache / k)
     print("Conferindo geometrias e séries ambientais", flush=True)
     hist = ecological(cache, gg, features)
-    scenes = screen(cache / "time", masks(cache / "time", geoms, catalog), catalog)
+    for r in links:
+        uid = r["context_id"]
+        r["has_series"] = uid in geoms
+        ref = [h for h in hist if h["uid"] == uid and h["layer"] in ("CAR", "contexto")]
+        if uid:
+            require(len(ref) == 9, "histórico incompleto")
+        for k in ("prodes_ha", "fires", "core30_ha"):
+            r[k] = round(sum(h[k] for h in ref), 4) if ref else None
+    require(
+        len(links) == len({(r["point"], r["year"]) for r in links}),
+        "ponto e ano repetidos",
+    )
+    targets = masks(cache / "time", geoms, catalog)
+    scenes = screen(cache / "time", targets, catalog)
     mm = rain(cache / "time", {u: g for u, (g, tile) in geoms.items()})
     monthly = aggregate(scenes, mm)
+    dry = seasonal(monthly)
+    paired(cache / "time", targets, scenes, dry)
     out = orb / "chronology"
     out.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=out) as d:
@@ -381,6 +513,7 @@ def build(root, folder, sigef):
         tmp.mkdir()
         checks, photos = contrast(cache / "time", catalog, features, tmp)
         data = {
+            "seasonal": dry,
             "links": links,
             "inventory": inventory,
             "history": hist,
@@ -396,6 +529,7 @@ def build(root, folder, sigef):
         tables = {
             k: data[k] for k in ("links", "inventory", "history", "monthly", "checks")
         }
+        tables["seasonal"] = data["seasonal"]
         tables["scenes"] = scenes
         tables["rain"] = [
             {"uid": u, "year": i // 12, "month": i % 12 + 1, "mm": v}

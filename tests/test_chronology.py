@@ -51,3 +51,71 @@ class HistoryTests(unittest.TestCase):
         self.assertIsNone(c.aggregate(a, mm)[0]["water_ha"])
         with self.assertRaises(ValueError):
             c.aggregate([a[0], a[0]], mm)
+
+    def test_window(self):
+        self.assertEqual(ph.audit_start("31/08 a 04/09/2020", 2020), "2020-08-31")
+        self.assertEqual(ph.audit_start("05 a 09/02/2024", 2024), "2024-02-05")
+        for s in (
+            "23 a 27/08/2021",
+            "31/02 a 02/03/2020",
+            "01 a 02/03/2020 e 03 a 05/03/2020",
+            "07 a 06/03/2020",
+        ):
+            self.assertIsNone(ph.audit_start(s, 2020))
+
+    def test_area_vote(self):
+        v = [("a", 1300, "f", 2), ("a", 1350, "g", 2)]
+        self.assertEqual(ph.resolve(v, {(1300, "f")})[0], 1300)
+        for e in (set(), {(1300, "a"), (1350, "b")}, {(1400, "c")}):
+            self.assertIsNone(ph.resolve(v, e)[0])
+        self.assertIsNone(ph.resolve(v[:1], {(1400, "x")})[0])
+
+    def test_roster(self):
+        row = "Fazenda Verde Latitude 12°00'00'' Longitude 55°00'00'' 2.501,45"
+        p = {"lat": -12, "lon": -55}
+        self.assertFalse(ph.roster([row], p))
+        pages = ["Área total da propriedade", row]
+        self.assertEqual(ph.roster(pages, p)[0][:3], (2501.45, 2, 0.0))
+        self.assertFalse(ph.roster(pages, {"lat": -12.001, "lon": -55}))
+
+    def test_water_bounds(self):
+        def run(a, b):
+            return c.seasonal(
+                [
+                    {
+                        "uid": "x",
+                        "year": 2019,
+                        "month": m,
+                        "accepted": 2,
+                        "water_ha": v,
+                        "water_max": w,
+                    }
+                    for m, (v, w) in zip((7, 9), (a, b))
+                ]
+            )[0]["direction"]
+
+        self.assertEqual(run((7, 8), (5, 6)), "queda")
+        self.assertEqual(run((7, 8), (5, 7)), "indistinguível")
+        self.assertEqual(run((0, 0), (1, 2)), "alta")
+        self.assertEqual(run((None, None), (1, 2)), "sem par")
+        with self.assertRaises(ValueError):
+            c.seasonal([{"uid": "x", "year": 2019, "month": 7}] * 2)
+
+    def test_common_pixels(self):
+        import numpy as np
+
+        mask = np.ones(100, bool)
+        a = np.full(100, 4)
+        a[:10] = 6
+        b = a.copy()
+        b[:5] = 9
+        row = c.same_pixels(mask, {7: [a], 9: [b]})
+        self.assertEqual(row["change"], 0)
+        self.assertEqual(row["common_pct"], 95)
+        b[5] = 9
+        self.assertIsNone(c.same_pixels(mask, {7: [a], 9: [b]})["change"])
+        b[:10] = 4
+        self.assertEqual(
+            c.same_pixels(mask, {7: [a, a], 9: [b, b]})["all_pairs"], "queda"
+        )
+        self.assertIsNone(c.same_pixels(mask, {7: [], 9: [b]})["change"])
