@@ -48,6 +48,16 @@ def main():
         action="store_true",
         help="Cruzar perímetros SICAR e imagens Sentinel-2 no piloto de MT",
     )
+    src.add_argument(
+        "--longitudinal",
+        action="store_true",
+        help="Cruzar SIGEF, histórico CAR, Sentinel e CHIRPS",
+    )
+    parser.add_argument(
+        "--sigef",
+        type=Path,
+        default=ROOT / "data/external_data/sigef-registro-imoveis.parquet",
+    )
     src.add_argument("--open", action="store_true")
     src.add_argument(
         "--observatory",
@@ -134,6 +144,19 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
+    if args.longitudinal:
+        from rtrs_pipeline.runner import longitudinal
+
+        folder = dest / (dest / "LATEST").read_text().strip()
+        page = longitudinal(
+            folder,
+            args.verify_pdfs or ROOT / "data/external_data/audit_reports",
+            args.sigef,
+        )
+        print(page)
+        if not args.no_browser:
+            webbrowser.open(page.as_uri())
+        return
     if args.observatory or args.territory or args.orbit:
         from rtrs_pipeline.runner import observatory, orbital, territorial
 

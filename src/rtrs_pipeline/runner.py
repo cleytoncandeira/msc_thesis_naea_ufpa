@@ -217,3 +217,17 @@ def orbital(root, originals):
         territory.build(root, originals)
     orbit.build(root, originals)
     return observatory(root)
+
+
+def longitudinal(root, originals, sigef):
+    from . import chronology
+
+    if not sigef.is_file():
+        raise SystemExit("Informe o arquivo de parcelas com --sigef")
+    if (
+        not (root / "territory/LATEST").exists()
+        or not (chronology.edition(root / "territory") / "orbit/LATEST").exists()
+    ):
+        orbital(root, originals)
+    chronology.build(root, originals, sigef)
+    return observatory(root)

@@ -385,6 +385,20 @@ def build(root):
                     "painel orbital divergente",
                 )
                 data["orbit"] = json.loads(path.read_bytes())
+                series = path.parent / "chronology"
+                if (series / "LATEST").is_file():
+                    latest = (series / "LATEST").read_text().strip()
+                    require(re.fullmatch("[a-f0-9]{16}", latest), "edição inválida")
+                    m = series / latest / "manifest.json"
+                    require(digest(m)[:16] == latest, "manifesto da série alterado")
+                    extra = json.loads(m.read_bytes())
+                    payload = m.parent / "long.json"
+                    require(
+                        extra["orbit"] == version
+                        and digest(payload) == extra["files"]["long.json"],
+                        "série divergente",
+                    )
+                    data["longitudinal"] = json.loads(payload.read_bytes())
         else:
             print("Outra edição territorial. Refaça --territory para incluí-la.")
     page = root / "Observatorio_Integrado_RTRS.html"
@@ -396,7 +410,9 @@ def build(root):
             "/*GEOGRAPHY*/",
             Path(__file__).with_name("territory.js").read_text(encoding="utf8")
             + "\n"
-            + Path(__file__).with_name("orbit.js").read_text(encoding="utf8"),
+            + Path(__file__).with_name("orbit.js").read_text(encoding="utf8")
+            + "\n"
+            + Path(__file__).with_name("chronology.js").read_text(encoding="utf8"),
         )
         .split("/*BUNDLE*/")
     )
