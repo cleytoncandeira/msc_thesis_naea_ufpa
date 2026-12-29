@@ -53,6 +53,11 @@ def main():
         action="store_true",
         help="Cruzar SIGEF, histórico CAR, Sentinel e CHIRPS",
     )
+    src.add_argument(
+        "--national",
+        action="store_true",
+        help="Inventário nacional, pontos, SIGEF, chuva e focos",
+    )
     parser.add_argument(
         "--sigef",
         type=Path,
@@ -144,11 +149,11 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
-    if args.longitudinal:
-        from rtrs_pipeline.runner import longitudinal
+    if args.longitudinal or args.national:
+        from rtrs_pipeline.runner import longitudinal, national
 
         folder = dest / (dest / "LATEST").read_text().strip()
-        page = longitudinal(
+        page = (national if args.national else longitudinal)(
             folder,
             args.verify_pdfs or ROOT / "data/external_data/audit_reports",
             args.sigef,

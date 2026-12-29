@@ -353,6 +353,23 @@ def build(root):
     require(re.fullmatch("[0-9a-f]{16}", stamp), "edição inválida")
     edition = base / stamp
     data = dataset(root, edition)
+    br = root / "national"
+    if (br / "LATEST").is_file():
+        code = (br / "LATEST").read_text().strip()
+        require(re.fullmatch("[a-f0-9]{16}", code), "edição nacional inválida")
+        folder = br / code
+        require(
+            digest(folder / "manifest.json")[:16] == code, "manifesto nacional alterado"
+        )
+        meta = json.loads((folder / "manifest.json").read_bytes())
+        if meta["edition"] == stamp and meta["source"] == digest(
+            edition / "manifest.json"
+        ):
+            require(
+                meta["files"]["br.json"] == digest(folder / "br.json"),
+                "base nacional alterada",
+            )
+            data["national"] = json.loads((folder / "br.json").read_bytes())
     geo = root / "territory"
     if (geo / "LATEST").is_file():
         key = (geo / "LATEST").read_text().strip()
@@ -412,7 +429,9 @@ def build(root):
             + "\n"
             + Path(__file__).with_name("orbit.js").read_text(encoding="utf8")
             + "\n"
-            + Path(__file__).with_name("chronology.js").read_text(encoding="utf8"),
+            + Path(__file__).with_name("chronology.js").read_text(encoding="utf8")
+            + "\n"
+            + Path(__file__).with_name("national.js").read_text(encoding="utf8"),
         )
         .split("/*BUNDLE*/")
     )

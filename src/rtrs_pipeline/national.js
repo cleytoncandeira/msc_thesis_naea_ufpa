@@ -1,0 +1,48 @@
+const BR=D.national;
+let brState='*',brMode='all',brId='';
+function resetBR(){brState='*';brMode='all';brId=''}
+function brRows(){return BR.points.filter(p=>(brState==='*'||p.uf===brState)&&(brMode==='all'||(brMode==='explicit'?p.explicit:brMode==='prior'?p.prior_hits>0:!p.explicit)))}
+function brTools(rows,detail){
+ const ufs=uniq(BR.points.map(p=>p.uf)).sort();
+ return controls(select('brState',[['*','Brasil'],...arr(ufs)],brState)+select('brMode',[['all','Todos os pontos'],['explicit','Sinais explícitos'],['infer','Só inferidos'],['prior','Nome e parcela anterior']],brMode)+(detail?select('brId',rows.map(p=>[p.point,p.point+' · '+p.municipality+' / '+p.uf]),brId):link('brserie','Investigar um ponto')))
+}
+V.addEventListener('change',e=>{
+ const id=e.target.id,v=e.target.value;
+ if(id==='brState')brState=v;else if(id==='brMode')brMode=v;else if(id==='brId')brId=v;else return;
+ panels[current]()
+});
+V.addEventListener('click',e=>{const b=e.target.closest('[data-br]');if(b){brId=b.dataset.br;go('brserie')}});
+function brMap(rows){
+ const xy=([x,y])=>[(x+75)*11.6,(6-y)*12];
+ const paths=Object.entries(BR.outlines).map(([uf,polys])=>'<path fill="'+(brState===uf?'#c7dfd4':'#edece3')+'" stroke="#fff" stroke-width="1" d="'+polys.map(poly=>'M'+poly.map(p=>xy(p).map(x=>x.toFixed(1)).join(',')).join('L')+'Z').join('')+'"/>').join('');
+ const pts=rows.map(p=>{let [x,y]=xy([p.lon,p.lat]);return '<circle data-br="'+p.point+'" style="cursor:pointer" cx="'+x+'" cy="'+y+'" r="3.2" stroke="white" stroke-width=".5" opacity=".82" fill="'+(p.explicit?'#007d6a':'#bb511c')+'"><title>'+esc(p.point+' · '+p.municipality+' / '+p.uf)+'</title></circle>'}).join('');
+ return '<svg role="img" aria-label="Pontos documentais por UF" viewBox="0 0 500 490" style="width:100%;max-height:445px">'+paths+pts+'</svg>'+legend('Sinal explícito','#007d6a')+legend('Somente inferido','#bb511c')
+}
+function brasil(){
+ const rows=brRows(),ids=new Set(rows.map(p=>p.point)),docs=BR.documents;
+ const cnt=key=>new Set(rows.map(p=>p[key])).size;
+ const split=uniq(rows.map(x=>x.uf)).map(uf=>{let a=rows.filter(p=>p.uf===uf);return [uf,a.length,new Set(a.map(z=>z.ibge)).size,a.filter(z=>z.explicit).length,a.filter(z=>z.parcels>0).length]}).sort((a,b)=>b[1]-a[1]);
+ output=rows;
+ V.innerHTML=pageIntro('Onde estão as coordenadas dos relatórios?','Acervo completo · '+docs.length+' PDFs, dos quais '+docs.filter(x=>x.points).length+' contêm ao menos um par localizado na malha IBGE 2024. Um ponto pode indicar uma sede, parcela ou outra referência. Pontos distintos podem pertencer à mesma unidade.')+
+ brTools(rows,false)+kpis([['Pontos',rows.length,'seis casas decimais'],['Municípios',cnt('ibge'),cnt('uf')+' UFs'],['PDFs no filtro',new Set(BR.observations.filter(x=>ids.has(x.point)).map(x=>x.pdf)).size,'com localização'],['Até 100 m',rows.filter(x=>x.near100).length,'com outro ponto no acervo']])+
+ grid(card('01 / Localização','Coordenadas candidatas',brMap(rows)+note('Clique em um ponto ou selecione pela tabela. Laranja indica inferência de hemisfério. A malha atual não recompõe limites históricos.')),card('02 / Cobertura por UF','Onde há parcela no SIGEF?',table('UF|Pontos|Municípios|Explícitos|Em parcela',split)+note('A consulta usa o código municipal da malha. Municípios sem registros na cópia SIGEF ficam sem avaliação. Nenhuma interseção confirma o perímetro certificado.')))+
+ card('03 / Consulta','Abrir a série de um ponto',table('Ponto|Município|UF|PDFs|Sinal|Parcelas|Nome e data',rows.map(p=>['<button class="link" data-br="'+p.point+'">'+p.point+' ↗</button>',esc(p.municipality),p.uf,p.pdfs,p.uf_conflict?'Rever UF':p.explicit?'Explícito':'Inferido',p.sigef_base?p.parcels:'—',p.sigef_base?p.prior_hits:'—']))+note('Nome e data exige pista nominal, sinal explícito e aprovação anterior ao ano do bloco em alguma ocorrência. Ainda falta validar a área, a vigência e o escopo.'));
+}
+function brserie(){
+ const rows=brRows();let p=rows.find(x=>x.point===brId)||rows[0];brId=p?.point||'';
+ let top=pageIntro('O que aparece no entorno?','Selecione um ponto para conferir o trecho original e a série de 2017 a 2025.')+brTools(rows,true);
+ if(!p){output=[];V.innerHTML=top+note('Nenhum ponto neste filtro. Use Limpar.');return}
+ const a=BR.annual.filter(x=>x.point===brId),obs=BR.observations.filter(x=>x.point===brId),hits=BR.sigef.filter(x=>x.point===brId);
+ const inside=(BR.parcel_fires||[]).filter(x=>hits.some(h=>h.prior&&x.parcel===h.parcel));
+ output=a.map(r=>({...p,...r,...Object.fromEntries(inside.filter(h=>h.year===r.year).map(h=>['parcela_'+h.parcel,h.inside]))}));
+ V.innerHTML=top+card(p.point+' / '+p.uf,esc(p.municipality)+' · '+f(p.lat,6)+' / '+f(p.lon,6),note((p.explicit?'Há coordenada com sinais explícitos.':'Hemisfério inferido. Confira a página.')+' '+(p.uf_conflict?'Possível divergência de UF na origem. ':'')+(p.near100?'Há outro ponto a até 100 m. ':'')+'Os círculos são cumulativos e podem se sobrepor. Não some focos entre pontos.'))+
+ grid(card('01 / INPE','Focos por distância',table('Ano|Até 1 km|Até 5 km|Dias com dados no Brasil',a.map(r=>[r.year,r.fire1,r.fire5,r.days_br]))+note('Satélite de referência. Zero significa nenhuma detecção na base disponível. Não mede área queimada nem autoria.')),card('02 / CHIRPS v3','Chuva anual estimada (mm)',bars(a.map(r=>[r.year,Math.round(r.rain_mm)]))+note('Soma mensal na célula de 0,05° que contém o ponto. Não representa uma medição na fazenda.')))+
+ card('03 / Registro fundiário','Parcelas que contêm o ponto',!p.sigef_base?note('Sem registros do município na cópia consultada.'):hits.length?table('Nome cadastral|Aprovação|Área ha|Pista nominal|Anterior e explícita',hits.map(h=>[esc(h.title),esc(h.approved),f(h.ha,2),h.name_hit?'Sim':'—',h.prior?'Sim':'—'])):note('Nenhuma parcela encontrada neste recorte.'))+
+ (inside.length?card('04 / Limite fixo','Focos dentro da parcela candidata',table('Ano|Parcela SIGEF|Focos internos',inside.map(h=>[h.year,esc(h.parcel),h.inside]))+note('O polígono consultado é fixo nos nove anos, inclusive antes de sua aprovação. Uma parcela pode reaparecer em outros pontos. A série não comprova domínio, área queimada ou infração.')):'')+
+ card('05 / Evidências','Ocorrências no documento',table('PDF|Pág.|Ano do bloco|Organização candidata|Formato|Trecho',obs.map(r=>[esc(r.pdf),r.page,esc(r.year||'—'),esc(r.organization||'—'),esc(r.method),esc(r.context+' '+r.quote)]))+note('A organização é do bloco. A vinculação individual à fazenda exige conferência.'))
+}
+function brdocs(){
+ let a=BR.documents;output=a;
+ V.innerHTML=pageIntro('Quais documentos ficaram sem localização?','Inventário completo, incluindo relatórios sem coordenada aproveitável. A contagem de nomes usa linhas candidatas e pode incluir fragmentos e homônimos.')+controls(link('brasil','Ver o mapa'))+bars([['Com ponto explícito',a.filter(x=>x.explicit).length],['Só com ponto inferido',a.filter(x=>!x.explicit&&x.points).length],['Sem ponto localizado',a.filter(x=>!x.points).length]])+
+ card('01 / Acervo','Cobertura por arquivo',table('PDF|Páginas|Nomes candidatos|Pontos|Explícitos|Pares rejeitados|Páginas com sinais residuais',[...a].sort((x,y)=>x.points-y.points).map(x=>[esc(x.pdf),x.pages,x.farm_labels,x.points,x.explicit,x.issues,x.pending_pages]))+note('Sinais residuais incluem possíveis falsos positivos. O pacote privado contém os excertos e as chaves de origem.'))
+}

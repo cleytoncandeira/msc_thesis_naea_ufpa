@@ -231,3 +231,10 @@ def longitudinal(root, originals, sigef):
         orbital(root, originals)
     chronology.build(root, originals, sigef)
     return observatory(root)
+
+
+def national(root, originals, sigef):
+    from .national import build
+
+    build(root, originals, sigef)
+    return observatory(root)
