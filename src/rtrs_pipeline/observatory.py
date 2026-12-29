@@ -353,11 +353,33 @@ def build(root):
     require(re.fullmatch("[0-9a-f]{16}", stamp), "edição inválida")
     edition = base / stamp
     data = dataset(root, edition)
+    geo = root / "territory"
+    if (geo / "LATEST").is_file():
+        key = (geo / "LATEST").read_text().strip()
+        require(re.fullmatch("[0-9a-f]{16}", key), "edição territorial inválida")
+        folder = geo / key
+        manifest = folder / "manifest.json"
+        require(digest(manifest)[:16] == key, "manifesto territorial alterado")
+        meta = json.loads(manifest.read_bytes())
+        if meta["edition"] == stamp and meta["synthesis"] == digest(
+            edition / "manifest.json"
+        ):
+            require(
+                digest(folder / "geo.json") == meta["files"]["geo.json"],
+                "dados territoriais alterados",
+            )
+            data["geo"] = json.loads((folder / "geo.json").read_bytes())
+        else:
+            print("Outra edição territorial. Refaça --territory para incluí-la.")
     page = root / "Observatorio_Integrado_RTRS.html"
     before, after = (
         Path(__file__)
         .with_name("observatory.html")
         .read_text(encoding="utf8")
+        .replace(
+            "/*GEOGRAPHY*/",
+            Path(__file__).with_name("territory.js").read_text(encoding="utf8"),
+        )
         .split("/*BUNDLE*/")
     )
     with TemporaryDirectory(dir=root) as d:

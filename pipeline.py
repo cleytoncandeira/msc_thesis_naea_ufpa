@@ -38,6 +38,11 @@ def main():
         action="store_true",
         help="Reconciliar NC da última edição sem extrair PDFs",
     )
+    src.add_argument(
+        "--territory",
+        action="store_true",
+        help="Cruzar o piloto de MT e abrir o observatório",
+    )
     src.add_argument("--open", action="store_true")
     src.add_argument(
         "--observatory",
@@ -124,10 +129,17 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
-    if args.observatory:
-        from rtrs_pipeline.runner import observatory
+    if args.observatory or args.territory:
+        from rtrs_pipeline.runner import observatory, territorial
 
-        page = observatory(dest / (dest / "LATEST").read_text().strip())
+        folder = dest / (dest / "LATEST").read_text().strip()
+        page = (
+            territorial(
+                folder, args.verify_pdfs or ROOT / "data/external_data/audit_reports"
+            )
+            if args.territory
+            else observatory(folder)
+        )
         print(page)
         if not args.no_browser:
             webbrowser.open(page.as_uri())

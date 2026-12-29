@@ -201,3 +201,10 @@ def observatory(root):
     from .observatory import build as integrate
 
     return integrate(root)
+
+
+def territorial(root, originals):
+    from . import territory
+
+    territory.build(root, originals)
+    return observatory(root)
