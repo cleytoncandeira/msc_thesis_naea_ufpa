@@ -43,6 +43,11 @@ def main():
         action="store_true",
         help="Cruzar o piloto de MT e abrir o observatório",
     )
+    src.add_argument(
+        "--orbit",
+        action="store_true",
+        help="Cruzar perímetros SICAR e imagens Sentinel-2 no piloto de MT",
+    )
     src.add_argument("--open", action="store_true")
     src.add_argument(
         "--observatory",
@@ -129,15 +134,15 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
-    if args.observatory or args.territory:
-        from rtrs_pipeline.runner import observatory, territorial
+    if args.observatory or args.territory or args.orbit:
+        from rtrs_pipeline.runner import observatory, orbital, territorial
 
         folder = dest / (dest / "LATEST").read_text().strip()
         page = (
-            territorial(
+            (orbital if args.orbit else territorial)(
                 folder, args.verify_pdfs or ROOT / "data/external_data/audit_reports"
             )
-            if args.territory
+            if args.territory or args.orbit
             else observatory(folder)
         )
         print(page)

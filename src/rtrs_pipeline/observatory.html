@@ -89,8 +89,10 @@ card('03 / Perfis','Critérios de comparação','<p>Um evento com vários princ�
 const sections=[['Análise revisada',{inicio:'Visão geral',criterios:'Conformidade',empresas:'Organizações',tempo:'Séries temporais',lacunas:'Transparência',nc:'Não conformidades',perfis:'PCA e grupos',inferencia:'Inferência',metodo:'Método'}],['Evidências e consulta',{sintese:'Síntese e benchmarks',revisao:'Segunda leitura',evidencia:'Evidência documental',cobertura:'Cobertura e triagem',historico:'Histórico de NC',paginas:'Conferência visual',arquivo:'Auditorias de origem',primeira:'Estatística inicial',...(packed.piloto?{piloto:'Piloto local'}:{})}]];
 /*GEOGRAPHY*/
 if(D.geo) sections.splice(1,0,['Território · MT',{mapa:'Mapa e auditorias',municipios:'Séries municipais',entorno:'Anéis de entorno'}]);
+if(D.orbit)sections.splice(1,0,['Imóveis e satélites',{cadastro:'Vínculos CAR',orbital:'Imagens e água',cicatrizes:'Fogo e desmatamento'}]);
 const all=Object.assign({},...sections.map(x=>x[1])),panels={inicio:home,criterios:conformity,empresas:company,tempo:timeTab,lacunas:transparency,nc,perfis:multi,inferencia:inference,metodo:method};
 let idx=0,current='',activeUrl=null;
+if(D.orbit)Object.assign(panels,{cadastro,orbital,cicatrizes});
 if(D.geo)Object.assign(panels,{mapa,municipios,entorno});
 $('nav').innerHTML=sections.map(([n,items])=>'<small>'+n+'</small>'+Object.entries(items).map(([k,t])=>'<button data-go="'+k+'"><span>'+String(++idx).padStart(2,'0')+'</span>'+t+'</button>').join('')).join('');
 $('edition').textContent='Edição '+D.edition+' · uso privado';
@@ -108,7 +110,7 @@ function go(k){
 if(!Object.hasOwn(all,k))k='inicio';current=k;serial++;if(activeUrl){URL.revokeObjectURL(activeUrl);activeUrl=null}$('crumb').textContent='RTRS　 /　'+all[k];
 document.body.classList.remove('show');document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('active',b.dataset.go===k);b.setAttribute('aria-pressed',String(b.dataset.go===k))});if(location.hash!=='#'+k)location.hash=k;
 if(panels[k])panels[k]();else archive(k,serial);
-if(D.geo&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Mato Grosso</b>　Sorriso e Nova Mutum · '+D.geo.points.length+' pontos candidatos　'+link('mapa','Explorar território')+'</div>');
+if(D.orbit&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Perímetros rurais</b>　'+link('cadastro','Ver cadastros')+link('orbital','Ver imagens Sentinel-2')+'</div>');else if(D.geo&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Mato Grosso</b>　Sorriso e Nova Mutum · '+D.geo.points.length+' pontos candidatos　'+link('mapa','Explorar território')+'</div>');
 window.scrollTo(0,0)}
 function download(){
 let keys=Object.keys(output[0]||{}),cell=x=>{let s=String(x??'');return '"'+(typeof x==='string'&&/^\s*[=+\-@]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'};
@@ -118,7 +120,7 @@ let b=e.target.closest('[data-go],[data-code],[data-org],button');if(!b)return;
 if(b.dataset.go){if(b.closest('nav')){org=yr=code=sev='';pageSize=20}go(b.dataset.go)}
 else if(b.dataset.code){code=b.dataset.code;go('tempo')}
 else if(b.dataset.org){org=b.dataset.org;yr=code=sev='';go('empresas')}
-else if(b.id==='reset'){if(['mapa','entorno','municipios'].includes(current))geoReset();org=yr=code=sev='';metric='score';pageSize=20;panels[current]()}
+else if(b.id==='reset'){if(['cadastro','orbital','cicatrizes'].includes(current))oi=0;if(['mapa','entorno','municipios'].includes(current))geoReset();org=yr=code=sev='';metric='score';pageSize=20;panels[current]()}
 else if(b.id==='csv')download();else if(b.id==='more'){pageSize+=30;nc()}
 else if(b.id==='menu'){document.body.classList.toggle('show');window.scrollTo(0,0)}
 else if(b.id==='expand'){document.body.classList.remove('show');document.body.classList.toggle('full');b.textContent=document.body.classList.contains('full')?'Voltar':'Ampliar'}});

@@ -369,6 +369,22 @@ def build(root):
                 "dados territoriais alterados",
             )
             data["geo"] = json.loads((folder / "geo.json").read_bytes())
+            orbit = folder / "orbit"
+            if (orbit / "LATEST").exists():
+                version = (orbit / "LATEST").read_text().strip()
+                require(
+                    re.fullmatch("[a-f0-9]{16}", version), "versão orbital inválida"
+                )
+                record = orbit / version / "manifest.json"
+                require(digest(record)[:16] == version, "manifesto orbital inválido")
+                manifest_geo = json.loads(record.read_bytes())
+                path = orbit / version / "orbit.json"
+                require(
+                    manifest_geo["territory"] == key
+                    and digest(path) == manifest_geo["files"]["orbit.json"],
+                    "painel orbital divergente",
+                )
+                data["orbit"] = json.loads(path.read_bytes())
         else:
             print("Outra edição territorial. Refaça --territory para incluí-la.")
     page = root / "Observatorio_Integrado_RTRS.html"
@@ -378,7 +394,9 @@ def build(root):
         .read_text(encoding="utf8")
         .replace(
             "/*GEOGRAPHY*/",
-            Path(__file__).with_name("territory.js").read_text(encoding="utf8"),
+            Path(__file__).with_name("territory.js").read_text(encoding="utf8")
+            + "\n"
+            + Path(__file__).with_name("orbit.js").read_text(encoding="utf8"),
         )
         .split("/*BUNDLE*/")
     )

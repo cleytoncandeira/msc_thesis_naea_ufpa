@@ -208,3 +208,12 @@ def territorial(root, originals):
 
     territory.build(root, originals)
     return observatory(root)
+
+
+def orbital(root, originals):
+    from . import orbit, territory
+
+    if not (root / "territory/LATEST").exists():
+        territory.build(root, originals)
+    orbit.build(root, originals)
+    return observatory(root)

@@ -193,8 +193,8 @@ def landcover(cache):
     return out
 
 
-def fires(cache):
-    for y in range(2003, 2026):
+def fires(cache, start=2003):
+    for y in range(start, 2026):
         with zipfile.ZipFile(cache / f"{y}.zip") as z:
             (name,) = [n for n in z.namelist() if n.endswith(".csv")]
             with z.open(name) as f:
