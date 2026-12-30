@@ -1,0 +1,1 @@
+Armazenamento DVC de tabelas brasileiras agregadas de MapBiomas Brasil (coleção 11 e Fogo 5.1), IBGE (PAM 5457) e INPE (focos e polígonos). Cite os projetos originais. Consulte a main para o código atualizado.
