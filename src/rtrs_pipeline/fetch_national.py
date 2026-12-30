@@ -47,10 +47,19 @@ GDAL_ENV = dict(
 
 
 def save(path, text):
+    """Grava por troca de arquivo. No Windows, antivírus ou sincronização podem segurar o destino
+    por instantes: tenta de novo e, se não der, segue sem derrubar o download."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".part")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(path)
+    for attempt in range(1, 9):
+        try:
+            tmp.write_text(text, encoding="utf-8")
+            os.replace(tmp, path)
+            return True
+        except PermissionError:
+            time.sleep(0.2 * attempt)
+    print(f"{path.name} bloqueado por outro programa; rode de novo para completar", flush=True)
+    return False
 
 
 def log(folder, message):
