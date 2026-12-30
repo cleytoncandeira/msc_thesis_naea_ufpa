@@ -180,7 +180,9 @@ const METRICS={
   nat:['Vegetação nativa (%)',(m,i)=>100*m.native[i]/m.total,'pct'],
   loss:['Perda de vegetação nativa desde 2003 (ha)',(m,i)=>Math.max(0,m.native[3]-m.native[i]),'area'],
   fires:['Focos detectados no ano',(m,i)=>m.fires[i-3],'area'],
-  audits:['Auditorias que citam coordenada no município',m=>m.audits,'area']};
+  audits:['Auditorias que citam coordenada no município',m=>m.audits,'area'],
+  cert:['Soja declarada nas auditorias (ha, estimativa)',(m,i)=>certHa(m.code,i+CY[0]),'area'],
+  certpct:['Soja do município sob auditoria (%, estimativa)',(m,i)=>m.soy[i]?100*certHa(m.code,i+CY[0])/m.soy[i]:0,'share']};
 const N={metric:'soy',year:2025,uf:'',sel:'5107925',cited:false};
 MUN.forEach(m=>{[m.audits,m.points]=D.farms.cited[m.code]||[0,0]});
 const UFS=[...new Set(MUN.map(m=>m.uf))].sort();
@@ -188,7 +190,7 @@ const SCALE=['#f4d9a0','#f2b556','#e2771f','#b04714','#6a250d'];
 function quantiles(v){const s=v.filter(x=>x>0).sort((a,b)=>a-b);return [.2,.4,.6,.8].map(q=>s[Math.floor(q*(s.length-1))]??0)}
 function brMap(){
   const [label,get,kind]=METRICS[N.metric],i=N.year-CY[0];
-  const all=MUN.map(m=>get(m,i)),cuts=kind==='pct'?[5,20,40,60]:quantiles(all),max=Math.max(...all,1);
+  const all=MUN.map(m=>get(m,i)),cuts=kind==='pct'?[5,20,40,60]:kind==='share'?[1,5,10,25]:quantiles(all),max=Math.max(...all,1);
   const set=MUN.filter(m=>m.pos&&(!N.uf||m.uf===N.uf));
   const xs=set.map(m=>m.pos[0]),ys=set.map(m=>m.pos[1]);
   const x0=Math.min(...xs)-.8,x1=Math.max(...xs)+.8,y0=Math.min(...ys)-.8,y1=Math.max(...ys)+.8;
@@ -196,10 +198,10 @@ function brMap(){
   const mesh=D.farms.mesh;
   const dots=mesh?set.map(m=>{const v=get(m,i),cls=cuts.filter(c=>v>c).length;
     if(N.cited&&!m.audits)return '';
-    return `<path data-mun="${m.code}" d="${mesh[m.code]||''}" fill="${v>0?SCALE[cls]:'var(--na)'}" stroke="${m.audits||m.code===N.sel?'var(--ink)':'var(--card)'}" stroke-width="${m.code===N.sel?3:m.audits?1.4:.3}" vector-effect="non-scaling-stroke" style="cursor:pointer" data-tip="${esc(m.name)} (${m.uf})\n${label}: ${num(v,kind==='pct'?1:0)}${m.audits?`\n${m.audits} auditoria(s) citam coordenada aqui`:''}"/>`}).join(''):set.map(m=>{const v=get(m,i),cls=cuts.filter(c=>v>c).length,r=kind==='pct'?3.1:v>0?1.4+7*Math.sqrt(v/max):1;
+    return `<path data-mun="${m.code}" d="${mesh[m.code]||''}" fill="${v>0?SCALE[cls]:'var(--na)'}" stroke="${m.audits||m.code===N.sel?'var(--ink)':'var(--card)'}" stroke-width="${m.code===N.sel?3:m.audits?1.4:.3}" vector-effect="non-scaling-stroke" style="cursor:pointer" data-tip="${esc(m.name)} (${m.uf})\n${label}: ${num(v,kind==='pct'||kind==='share'?1:0)}${m.audits?`\n${m.audits} auditoria(s) citam coordenada aqui`:''}"/>`}).join(''):set.map(m=>{const v=get(m,i),cls=cuts.filter(c=>v>c).length,r=kind==='pct'||kind==='share'?3.1:v>0?1.4+7*Math.sqrt(v/max):1;
     const ring=m.audits?`stroke="var(--ink)" stroke-width="1.4"`:'',hide=N.cited&&!m.audits;
-    return hide?'':`<circle data-mun="${m.code}" cx="${m.pos[0]}" cy="${-m.pos[1]}" r="${(m.code===N.sel?9:r)*unit}" fill="${v>0?SCALE[cls]:'var(--na)'}" ${ring} vector-effect="non-scaling-stroke" style="cursor:pointer" data-tip="${esc(m.name)} (${m.uf})\n${label}: ${num(v,kind==='pct'?1:0)}${m.audits?`\n${m.audits} auditoria(s) citam coordenada aqui`:''}"/>`}).join('');
-  const lab=kind==='pct'?['até 5%','5–20%','20–40%','40–60%','acima de 60%']:[`até ${num(cuts[0])}`,`até ${num(cuts[1])}`,`até ${num(cuts[2])}`,`até ${num(cuts[3])}`,`acima de ${num(cuts[3])}`];
+    return hide?'':`<circle data-mun="${m.code}" cx="${m.pos[0]}" cy="${-m.pos[1]}" r="${(m.code===N.sel?9:r)*unit}" fill="${v>0?SCALE[cls]:'var(--na)'}" ${ring} vector-effect="non-scaling-stroke" style="cursor:pointer" data-tip="${esc(m.name)} (${m.uf})\n${label}: ${num(v,kind==='pct'||kind==='share'?1:0)}${m.audits?`\n${m.audits} auditoria(s) citam coordenada aqui`:''}"/>`}).join('');
+  const lab=kind==='share'?['até 1%','1–5%','5–10%','10–25%','acima de 25%']:kind==='pct'?['até 5%','5–20%','20–40%','40–60%','acima de 60%']:[`até ${num(cuts[0])}`,`até ${num(cuts[1])}`,`até ${num(cuts[2])}`,`até ${num(cuts[3])}`,`acima de ${num(cuts[3])}`];
   return `<svg id="brmap" viewBox="${x0} ${-y1} ${w} ${h}" style="max-height:74vh" role="img" aria-label="${label} por município">${dots}</svg>`+legend(SCALE.map((c,k)=>[c,lab[k]]).concat([['var(--na)','zero']]));
 }
 function spark(title,years,values){
@@ -209,7 +211,7 @@ function spark(title,years,values){
 function brazilPage(){
   const [label,get,kind]=METRICS[N.metric],i=N.year-CY[0],m=MUN.find(x=>x.code===N.sel),q=BR.quality;
   const top=MUN.filter(x=>(!N.uf||x.uf===N.uf)&&(!N.cited||x.audits)).sort((a,b)=>get(b,i)-get(a,i)).slice(0,15);
-  return `<div class="grid map"><div class="card"><h2>${label} · ${N.year}</h2><p class="sub">${num(q.municipalities)} municípios. ${D.farms.mesh?'Malha municipal do IBGE.':'Malha municipal ainda não baixada (rode atualizar_mapas.bat): cada ponto fica na posição mediana dos focos do município.'} Contorno preto: auditorias citam coordenada ali.</p>
+  return `<div class="grid">${certCard()}</div><div class="grid map"><div class="card"><h2>${label} · ${N.year}</h2><p class="sub">${num(q.municipalities)} municípios. ${D.farms.mesh?'Malha municipal do IBGE.':'Malha municipal ainda não baixada (rode atualizar_mapas.bat): cada ponto fica na posição mediana dos focos do município.'} Contorno preto: auditorias citam coordenada ali.</p>
   <div class="tools"><select id="metric">${Object.entries(METRICS).map(([k,[l]])=>`<option value="${k}" ${k===N.metric?'selected':''}>${l}</option>`).join('')}</select>
   <select id="uf"><option value="">Brasil</option>${UFS.map(u=>`<option ${u===N.uf?'selected':''}>${u}</option>`).join('')}</select>
   <input type="range" id="bryear" min="2003" max="2025" value="${N.year}" aria-label="Ano"><b>${N.year}</b>
@@ -217,8 +219,29 @@ function brazilPage(){
   <div>${card(`${esc(m.name)} (${m.uf})`,`${m.audits} auditoria(s) · ${m.points} coordenada(s) citada(s)`,
     `<input id="find" list="munlist" placeholder="Buscar município…" style="width:100%;font:inherit;padding:6px 9px;border:1px solid var(--grid);border-radius:7px;background:var(--card);color:var(--ink)"><datalist id="munlist">${MUN.map(x=>`<option value="${esc(x.name)} (${x.uf})">`).join('')}</datalist>`+
     spark('Soja mapeada (ha) · MapBiomas',CY,m.soy)+spark('Vegetação nativa (ha) · MapBiomas',CY,m.native)+spark('Focos · INPE',FY,m.fires))}</div></div>`+
-  card('Quinze maiores',`${label} em ${N.year}${N.uf?' · '+N.uf:''}`,table(['Município','UF',label,'Focos no ano','Nativa (%)','Auditorias'],top.map(x=>[`<a href="#" data-mun="${x.code}" style="color:inherit">${esc(x.name)}</a>`,x.uf,num(get(x,i),kind==='pct'?1:0),num(x.fires[N.year-FY[0]]),num(100*x.native[i]/x.total,1),x.audits])))+
+  card('Quinze maiores',`${label} em ${N.year}${N.uf?' · '+N.uf:''}`,table(['Município','UF',label,'Focos no ano','Nativa (%)','Auditorias'],top.map(x=>[`<a href="#" data-mun="${x.code}" style="color:inherit">${esc(x.name)}</a>`,x.uf,num(get(x,i),kind==='pct'||kind==='share'?1:0),num(x.fires[N.year-FY[0]]),num(100*x.native[i]/x.total,1),x.audits])))+
   `<p class="sub">${D.farms.audits_located} auditorias do acervo têm coordenada no texto. Ausência de contorno não significa que o município não tenha área certificada.</p>`;
+}
+
+/* Peso da certificação na soja plantada */
+const CERT=D.farms.certified, YC=Object.keys(CERT.years).map(Number).sort();
+function certHa(code,year){return CERT.years[year]?.mun[code]||0}
+let certYear=YC.includes(2023)?2023:YC.at(-1);
+function certCard(){
+  const y=CERT.years[certYear],i=certYear-CY[0];
+  const soy=MUN.reduce((a,m)=>a+m.soy[i],0),pct=100*y.ha/soy;
+  const cells=Array.from({length:100},(_,k)=>{const f=Math.max(0,Math.min(1,pct-k)),x=(k%10)*22,yy=Math.floor(k/10)*22;
+    return `<rect x="${x}" y="${yy}" width="20" height="20" rx="3" fill="var(--na)"/>`+(f?`<rect x="${x}" y="${yy}" width="${20*f}" height="20" rx="2" fill="var(--s2)"/>`:'')}).join('');
+  const uf=Object.entries(y.uf).map(([u,ha])=>{const t=MUN.filter(m=>m.uf===u).reduce((a,m)=>a+m.soy[i],0);return [u,ha,t,100*ha/t]}).sort((a,b)=>b[1]-a[1]);
+  const max=Math.max(...uf.map(r=>r[3]),1);
+  const bars=uf.map(([u,ha,t,p],k)=>`<g data-tip="${u} · ${certYear}\nDeclarada nas auditorias: ${num(ha)} ha\nSoja mapeada no estado: ${num(t)} ha\nParcela: ${num(p,1)}%"><text class="v" x="0" y="${k*24+15}">${u}</text><rect x="30" y="${k*24+4}" width="300" height="14" rx="3" fill="var(--na)"/><rect x="30" y="${k*24+4}" width="${Math.max(2,300*p/max)}" height="14" rx="3" fill="var(--s2)"/><text class="v" x="338" y="${k*24+15}">${num(p,1)}%</text><text x="390" y="${k*24+15}">${num(ha/1000)} mil ha</text></g>`).join('');
+  const trend=table(['Ano',...YC],[['Declarada (mil ha)',...YC.map(a=>num(CERT.years[a].ha/1000))],['Parcela da soja do Brasil',...YC.map(a=>num(100*CERT.years[a].ha/MUN.reduce((s,m)=>s+m.soy[a-CY[0]],0),1)+'%')],['Grupos com área',...YC.map(a=>CERT.years[a].groups)]]);
+  return card('Quanto da soja plantada aparece nas auditorias',`Área de soja declarada nos relatórios do ano, comparada com a soja mapeada pelo MapBiomas no mesmo ano.`,
+    `<div class="tools"><label>Ano <select id="certyear">${YC.map(a=>`<option ${a===certYear?'selected':''}>${a}</option>`).join('')}</select></label></div>
+    <div class="grid k2"><div><div class="kpi"><b>${num(pct,1)}%</b><span>${num(y.ha/1e6,2)} de ${num(soy/1e6,1)} milhões de hectares de soja no Brasil</span></div>
+    <p class="sub" style="margin:10px 0 6px">Cada quadrado é 1% da soja do país.</p><svg viewBox="0 0 218 218" style="max-width:260px" role="img" aria-label="${num(pct,1)}% da soja do Brasil">${cells}</svg></div>
+    <div><p class="sub">Parcela por estado. Barra cheia = ${num(max,1)}%.</p><svg viewBox="0 0 470 ${uf.length*24+4}" role="img" aria-label="Parcela por estado">${bars}</svg></div></div>${trend}
+    <p class="sub">É um piso: só ${num(CERT.holders_with_area)} de ${num(CERT.holders)} titulares do acervo têm a área legível, e só entram os relatórios reunidos aqui. A área é a declarada para certificação, não uma medição. Grupos com fazendas em vários municípios têm a área repartida pelas coordenadas citadas${y.unlocated?`; ${num(y.unlocated/1000)} mil ha deste ano não têm coordenada e ficam fora dos estados`:''}.</p>`);
 }
 
 /* Satélite */
@@ -283,7 +306,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='tier'){tier=t.value;render()}
-  else if(t.id==='metric'){N.metric=t.value;render()}
+  else if(t.id==='certyear'){certYear=+t.value;N.year=certYear;render()}
+  else if(t.id==='metric'){N.metric=t.value;if(N.metric.startsWith('cert')&&!CERT.years[N.year])N.year=certYear;render()}
   else if(t.id==='uf'){N.uf=t.value;render()}
   else if(t.id==='bryear'){N.year=+t.value;render()}
   else if(t.id==='cited'){N.cited=t.checked;render()}

@@ -10,7 +10,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from . import coordinates, geodata, municipal
+from . import areas, coordinates, geodata, municipal
 from . import territory_sources as src
 from .integrity import require
 
@@ -203,6 +203,22 @@ def locations(dest, edition, source):
     return sites, discarded, detections, totals
 
 
+def certified_area(edition, places):
+    """Soja declarada nas auditorias de cada ano, repartida pelos municípios citados."""
+    stamp = (edition / "corpus/LATEST").read_text(encoding="utf-8").strip()
+    path = edition / "corpus" / stamp / "areas.csv"
+    require(path.is_file(), "rode pipeline.py --corpus de novo: falta areas.csv")
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    with (path.parent / "identity.csv").open(encoding="utf-8-sig", newline="") as f:
+        holders = {r["holder"] for r in csv.DictReader(f) if not r["excluded"]}
+    return dict(
+        holders=len(holders),
+        holders_with_area=len({r["holder"] for r in rows}),
+        years=areas.territory(rows, places),
+    )
+
+
 def build(dest, edition, source):
     cache = dest / "territory_sources"
     sites, discarded, (lon, lat, _), totals = locations(dest, edition, source)
@@ -211,6 +227,11 @@ def build(dest, edition, source):
     pilot = prodes_sources(cache)
     ndvi = ndvi_table(cache)
     drawn, polygons = set(), []
+    places = defaultdict(lambda: defaultdict(int))
+    for s in sites:
+        for holder in {k[0] for k in s["keys"]}:
+            places[holder][s["uf"], s["code"]] += 1
+    certified = certified_area(edition, places)
     cited = defaultdict(lambda: [set(), 0])
     for s in sites:
         cited[s["code"]][0].update(s.pop("keys"))
@@ -251,6 +272,7 @@ def build(dest, edition, source):
         radii=list(RADII),
         years=YEARS,
         sites=sites,
+        certified=certified,
         polygons=polygons,
         mesh=mesh(cache),
         discarded=discarded,

@@ -14,6 +14,7 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
+from .areas import by_holder_year
 from .documentary import judge
 from .domain import codes, norm
 from .findings import metrics, pct, plain, same_registers
@@ -353,13 +354,18 @@ def build(edition, originals):
             count = Counter(x["status"] for x in matrix if x["criterion"] == k and x["unit"] in ids)
             criteria.append(dict(criterion=k, tier=t, **metrics(count)))
 
+    areas = by_holder_year(
+        [r for r in rows if not r["excluded"]],
+        {r["pdf"]: pdf_pages(paths[r["document"]]) for r in rows if not r["excluded"]},
+    )
+
     stamp = hashlib.sha256(
         Path(__file__).read_bytes().replace(b"\r\n", b"\n")
-        + json.dumps([rows, matrix], sort_keys=True).encode()
+        + json.dumps([rows, matrix, areas], sort_keys=True).encode()
     ).hexdigest()[:16]
     out = edition / "corpus" / stamp
     out.mkdir(parents=True, exist_ok=True)
-    names = [("identity", rows), ("audits", audits), ("matrix", matrix), ("by_year", by_year), ("criteria", criteria)]
+    names = [("identity", rows), ("audits", audits), ("matrix", matrix), ("by_year", by_year), ("criteria", criteria), ("areas", areas)]
     for name, items in names:
         write(out / (name + ".csv"), items, list(items[0]))
     (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf8")
