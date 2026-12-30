@@ -54,6 +54,28 @@ def build(root):
         ),
         ("brasil", country, cm, ["municipios", "resumo", "controle"]),
     ]
+    extra = root / "expansion"
+    if (extra / "inputs.json").is_file():
+        from .expansion import produce
+
+        produce(root)
+        tables = [
+            "anual",
+            "chuva",
+            "contrastes",
+            "mapbiomas",
+            "municipios",
+            "proximidade",
+            "zonas",
+        ]
+        sources.append(
+            (
+                "geo",
+                extra,
+                {"files": {k + ".csv": digest(extra / (k + ".csv")) for k in tables}},
+                tables,
+            )
+        )
     target = root / "consolidado.duckdb"
     with TemporaryDirectory(dir=root) as tmp:
         dbpath = Path(tmp) / target.name

@@ -283,3 +283,12 @@ def finalize(root, originals):
     edition = build(root, originals)
     consolidate(root)
     return edition
+
+
+def expand_geo(root, cache):
+    from geobrasil.prepare import run
+    from .agents import latest
+
+    latest(root / "closing")
+    run(root, cache)
+    return consolidate(root)

@@ -28,3 +28,5 @@ Não estão incluídos os mosaicos e arquivos nacionais brutos de vários GB, os
 O pacote inclui os resultados calculados. Não envie os dados privados a repositórios ou serviços públicos.
 
 Abra Resultados da rodada no painel. Para regenerar, com as dependências instaladas, execute python pipeline.py --finalize nesta pasta. Consulte REVISAO.md para interpretar os testes e limites.
+
+Consulte Brasil · Ambiente e Índices orbitais. Os CSV ficam em outputs/observatorio/data/expansion. Detalhes em REVISAO.md.

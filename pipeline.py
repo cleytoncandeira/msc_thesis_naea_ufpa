@@ -32,6 +32,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     src = parser.add_mutually_exclusive_group()
     src.add_argument(
+        "--expand-geo",
+        type=Path,
+        help="Construir expansão a partir do cache PRODES e JRC",
+    )
+    src.add_argument(
         "--finalize",
         action="store_true",
         help="Rever citações, cruzar CAR e auditorias e fechar a análise",
@@ -182,6 +187,14 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
+    if args.expand_geo:
+        from rtrs_pipeline.runner import expand_geo
+
+        root = dest / (dest / "LATEST").read_text().strip()
+        print(expand_geo(root, args.expand_geo))
+        if not args.no_browser:
+            webbrowser.open((root / "Observatorio_Integrado_RTRS.html").as_uri())
+        return
     if args.finalize:
         from rtrs_pipeline.runner import finalize
 
