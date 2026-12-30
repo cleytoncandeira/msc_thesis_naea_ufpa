@@ -130,7 +130,7 @@ def build(dest, edition, source):
     ]
     # A comparação com o CAR tem página própria e leve; o painel só aponta para ela.
     farm = data["farms"]
-    per_property = car.by_property(farm["confront"], farm["parcels"])
+    per_property = car.by_property(farm["confront"], farm["parcels"], farm["sites"])
     confront = car.page_data(farm.pop("confront"), farm.pop("parcels"), farm["sites"])
     farm.pop("rules")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")

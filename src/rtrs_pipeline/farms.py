@@ -297,10 +297,13 @@ def confrontation(edition, keys, parcels):
         for holder, year, when, version in units:
             sites_of[car.unit_id(holder, year, when, version)].add(site)
             holder_sites[holder].add(site)
-    borrowed = {u for u in audits if u not in sites_of and holders[u] in holder_sites}
+    borrowed = {u for u in audits if u not in sites_of and holders[u][0] in holder_sites}
     for unit in borrowed:
-        sites_of[unit] = holder_sites[holders[unit]]
-    return car.confront(audits, verdicts, sites_of, parcels, borrowed)
+        sites_of[unit] = holder_sites[holders[unit][0]]
+    rows = car.confront(audits, verdicts, sites_of, parcels, borrowed)
+    for r in rows:
+        r["certificate"], r["group"] = holders[r["unit"]]
+    return rows
 
 
 def build(dest, edition, source):

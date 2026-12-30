@@ -111,6 +111,7 @@ def confront(audits, verdicts, sites_of, parcels, borrowed=frozenset()):
         value = signal(rule, year, found.values()) if found else None
         out.append(
             dict(
+                unit=unit,
                 criterion=criterion,
                 year=year,
                 status=status,
@@ -132,16 +133,23 @@ def _rows(path):
         return list(csv.DictReader(f))
 
 
-def by_property(rows, parcels):
-    """O veredito do certificado repetido em cada imóvel do grupo, com o satélite daquele imóvel."""
+def by_property(rows, parcels, sites):
+    """Uma linha por filial: o relatório que a ampara, o veredito dele e o satélite do imóvel."""
     by_code = {p["code"]: p for p in parcels.values()}
+    by_id = {s["id"]: s for s in sites}
     out = []
     for r in rows:
         rule = RULES[r["criterion"]]
         for code in r["properties"]:
             value = signal(rule, r["year"], [by_code[code]])
+            here = [by_id[s] for s in r["sites"] if s in parcels and parcels[s]["code"] == code]
             out.append(
                 dict(
+                    group=r["group"],
+                    certificate=r["certificate"],
+                    report=r["sources"],
+                    municipality=f"{here[0]['mun']}/{here[0]['uf']}",
+                    coordinates=" | ".join(f"{s['lat']:.6f}, {s['lon']:.6f}" for s in here),
                     criterion=r["criterion"],
                     year=r["year"],
                     certificate_status=r["status"],
@@ -151,10 +159,9 @@ def by_property(rows, parcels):
                     mapped_ha=by_code[code]["mapped_ha"],
                     value="" if value is None else value,
                     evidence="sem_dado" if value is None else "sinal" if value >= rule["min"] else "sem_sinal",
-                    sources=r["sources"],
                 )
             )
-    return out
+    return sorted(out, key=lambda x: (x["group"], x["year"], x["criterion"], x["car"]))
 
 
 def page_data(rows, parcels, sites):
@@ -162,7 +169,7 @@ def page_data(rows, parcels, sites):
     by_id = {s["id"]: s for s in sites}
     cases = [
         dict(
-            {k: r[k] for k in ("criterion", "year", "status", "location", "evidence", "value", "sources", "passage")},
+            {k: r[k] for k in ("group", "criterion", "year", "status", "location", "evidence", "value", "sources", "passage")},
             id=f"{r['criterion']}|{r['year']}|{' '.join(r['sites'])}|{r['sources']}",
             places=", ".join(dict.fromkeys(f"{by_id[s]['mun']}/{by_id[s]['uf']}" for s in r["sites"])),
             parcels=r["properties"],
@@ -186,5 +193,7 @@ def corpus_verdicts(edition):
         for r in _rows(folder / "matrix.csv")
         if r["criterion"] in RULES and r["unit"] in audits
     }
-    holders = {r["unit"]: r["holder"] for r in _rows(folder / "audits.csv") if r["unit"] in audits}
+    holders = {
+        r["unit"]: (r["holder"], r["name"]) for r in _rows(folder / "audits.csv") if r["unit"] in audits
+    }
     return audits, verdicts, holders

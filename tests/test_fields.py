@@ -39,8 +39,11 @@ class FieldTest(unittest.TestCase):
             s: dict(code=s, created="2016-01-01", mapped_ha=500.0, prodes={2019: ha}, fires={})
             for s, ha in (("a", 4.0), ("b", 9.0))
         }
-        row = dict(criterion="4.4", year=2020, status="C", location="propria", sources="x", properties=["a", "b"])
-        out = car.by_property([row], parcels)
+        row = dict(criterion="4.4", year=2020, status="C", location="propria", sources="x", properties=["a", "b"],
+            group="G", certificate="C", sites=["a", "b"])
+        sites = [dict(id=s, mun="M", uf="MT", lat=-12.0, lon=-55.0) for s in "ab"]
+        out = car.by_property([row], parcels, sites)
+        self.assertEqual([r["report"] for r in out], ["x", "x"])
         self.assertEqual([r["evidence"] for r in out], ["sem_sinal", "sinal"])
 
 

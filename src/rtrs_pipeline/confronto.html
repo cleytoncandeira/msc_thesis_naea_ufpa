@@ -95,7 +95,7 @@ function detail(c){
   if(!p)return '<div class="card">Sem imóvel no CAR para esta auditoria.</div>';
   const v=within(p,c);
   return `<div class="card">
-  <p class="muted" style="margin:0">Auditoria de ${c.year} · ${esc(c.places)}</p>
+  <p class="muted" style="margin:0">${esc(c.group)} · auditoria de ${c.year} · ${esc(c.places)}</p>
   <p class="answer">${v?`O satélite registra <b>${num(v,q.dec)} ${q.what}</b> dentro deste imóvel entre ${first(c)} e ${c.year}.`:`O satélite não registra ${q.what.replace('ha desmatados','desmatamento')} neste imóvel entre ${first(c)} e ${c.year}.`}</p>
   <p class="muted" style="margin-top:0">No relatório, ${VERDICT[c.status]}.</p>
   ${list.length>1?'<div class="choice">'+list.map((x,i)=>`<button data-p="${x.code}" aria-pressed="${x===p}">Imóvel ${i+1} <small>${num(within(x,c),q.dec)} ${q.what}</small></button>`).join('')+'</div>':''}
