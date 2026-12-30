@@ -12,6 +12,7 @@ import unicodedata
 import zipfile
 from array import array
 from collections import Counter, defaultdict
+from functools import lru_cache
 from xml.etree import ElementTree as ET
 
 import numpy as np
@@ -33,6 +34,7 @@ def key(name, uf):
     return re.sub(r"[^a-z0-9]", "", plain.lower()), uf
 
 
+@lru_cache(maxsize=1)
 def landcover(cache):
     """Hectares de soja mapeada, formações nativas e total por município e ano."""
     with zipfile.ZipFile(cache / "cover.zip") as z:
@@ -92,6 +94,7 @@ def landcover(cache):
     return cities
 
 
+@lru_cache(maxsize=1)
 def fires(cache):
     """Focos por município e ano, com as coordenadas de todas as detecções."""
     index, names = {}, []

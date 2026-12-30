@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import geodata, municipal, satellite
+from . import farms, geodata, municipal, satellite
 from .integrity import digest, latest, require
 
 TEMPLATE = Path(__file__).with_name("panel.html")
@@ -108,7 +108,13 @@ def build(dest, edition, source):
         "geo_checks": checks,
         "br": municipal.build(dest, edition, source),
         "sat": satellite.load(dest),
+        "farms": farms.build(dest, edition, source),
     }
+    # Nomes de titulares ficam fora da página; seguem em locais.csv para consulta local.
+    sites = [
+        dict(id=s["id"], municipio=s["mun"], uf=s["uf"], lon=s["lon"], lat=s["lat"], titulares=" | ".join(s.pop("holders")))
+        for s in data["farms"]["sites"]
+    ]
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     template = TEMPLATE.read_text(encoding="utf-8")
     require(template.count("__DATA__") == 1, "molde do painel")
@@ -121,6 +127,8 @@ def build(dest, edition, source):
         (temp / "Observatorio.html").write_text(html, encoding="utf-8")
         (temp / "data.json").write_text(payload, encoding="utf-8")
         write_csv(temp / "geo_checks.csv", geo_checks)
+        if sites:
+            write_csv(temp / "locais.csv", sites)
         manifest = {
             "documentary": data["doc"]["edition"],
             "territory": geo["territory_edition"],

@@ -2,6 +2,10 @@
 
 Base local para a pesquisa sobre certificação da soja e auditorias de produção responsável no NAEA/UFPA. Uma execução gera uma edição do banco DuckDB, as tabelas de rastreabilidade e um painel HTML que funciona offline. Os dados incorporados ao painel incluem nomes e trechos dos relatórios. Mantenha os resultados em ambiente privado até revisar sua divulgação.
 
+## Fazendas e entorno
+
+`atualizar_mapas.bat` (duplo clique no Windows) calcula o acervo, baixa a malha municipal (IBGE), o PRODES dos locais auditados (todos os biomas) e o NDVI (Sentinel-2), e gera painel e figuras. Os recortes em torno das coordenadas são enviados a esses serviços públicos. Itens com falha ficam como "sem dado"; rodar de novo completa. Sem o download, o painel mostra focos no Brasil todo e PRODES só na região do piloto.
+
 ## Acervo inteiro
 
 `python pipeline.py --corpus` classifica todos os blocos, com identidade definida por regra (certificado, nome, datas). Saída em `corpus/` da edição, com a decisão de cada bloco em `identity.csv`. Não substitui o recorte revisado. Rode antes de `--panel` para preencher a aba Acervo inteiro.

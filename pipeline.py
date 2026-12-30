@@ -120,6 +120,11 @@ def main():
         help="Gerar figuras científicas do último painel (requer matplotlib)",
     )
     src.add_argument(
+        "--fetch-geo",
+        action="store_true",
+        help="Baixar malha municipal, PRODES e NDVI dos locais auditados (usa internet)",
+    )
+    src.add_argument(
         "--corpus",
         action="store_true",
         help="Analisar o acervo inteiro, com identidade resolvida por regra",
@@ -218,6 +223,11 @@ def main():
             print(len(datalake.catalog(ROOT)), "fontes catalogadas")
         else:
             print(datalake.verify(ROOT), "fontes conferidas")
+        return
+    if args.fetch_geo:
+        from rtrs_pipeline import fetch_national
+
+        print(fetch_national.run(dest, latest_edition(dest), args.source))
         return
     if args.corpus:
         from rtrs_pipeline import corpus

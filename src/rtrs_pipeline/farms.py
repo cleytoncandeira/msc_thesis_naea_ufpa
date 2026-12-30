@@ -1,0 +1,251 @@
+"""Entorno de cada local citado em auditoria: focos, PRODES e NDVI por raio.
+
+Um local é um grupo de coordenadas a até 1 km umas das outras. Não delimita a fazenda.
+Só numpy. O que falta baixar fica como nulo, nunca como zero.
+"""
+
+import csv
+import json
+from collections import defaultdict
+
+import numpy as np
+
+from . import coordinates, geodata, municipal
+from . import territory_sources as src
+from .integrity import require
+
+RADII = (1, 5, 10, 25, 50)
+YEARS = list(range(2017, 2026))
+JOIN_KM = 1.0
+DRAW_KM = 25
+MAX_FIRES = 200
+LAT0, ROWS = -35.0, int(42 / geodata.DLAT)
+
+
+def site_key(lon, lat):
+    return f"{lon:.4f}_{lat:.4f}"
+
+
+def bbox(lon, lat, km):
+    dx, dy = km / (111.32 * np.cos(np.radians(lat))), km / 110.57
+    return lon - dx, lat - dy, lon + dx, lat + dy
+
+
+def distance(lon, lat, x, y):
+    return np.hypot((x - lon) * np.cos(np.radians(lat)) * 111.32, (y - lat) * 110.57)
+
+
+def disk(lon, lat, km, n=90):
+    t = np.linspace(0, 2 * np.pi, n + 1)
+    ring = np.column_stack(
+        [lon + km / (111.32 * np.cos(np.radians(lat))) * np.cos(t), lat + km / 110.57 * np.sin(t)]
+    )
+    ring[-1] = ring[0]
+    return [ring.tolist()]
+
+
+def cover(shapes):
+    return geodata.union(*geodata.intervals(shapes, LAT0, ROWS))
+
+
+def audit_blocks(edition):
+    """Blocos analisados no acervo inteiro, com auditoria e ano."""
+    pointer = edition / "corpus/LATEST"
+    require(pointer.is_file(), "rode pipeline.py --corpus antes do painel")
+    with (edition / "corpus" / pointer.read_text(encoding="utf-8").strip() / "identity.csv").open(
+        encoding="utf-8-sig", newline=""
+    ) as f:
+        return {r["block_id"]: r for r in csv.DictReader(f) if not r["excluded"]}
+
+
+def points_in_reports(source, edition, identity):
+    with (edition / "full_review/versions.csv").open(encoding="utf-8-sig", newline="") as f:
+        spans = {r["block_id"]: (int(r["start"]), int(r["end"])) for r in csv.DictReader(f)}
+    pages = {}
+    with (source / "pages.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            pages[r["document_id"], r["page_number"]] = r["text"]
+    found = defaultdict(set)
+    for block, r in identity.items():
+        first, last = spans[block]
+        for page in range(first, last + 1):
+            text = pages.get((r["document"], page), "")
+            for x, y, _, _ in coordinates.parse(text, municipal.BRAZIL):
+                found[round(x, 4), round(y, 4)].add(block)
+    return found
+
+
+def cluster(points):
+    sites = []
+    for (x, y), blocks in sorted(points.items(), key=lambda p: (-len(p[1]), p[0])):
+        for s in sites:
+            if distance(s["lon"], s["lat"], x, y) <= JOIN_KM:
+                s["blocks"] |= blocks
+                break
+        else:
+            sites.append(dict(lon=x, lat=y, blocks=set(blocks)))
+    return sorted(sites, key=lambda s: (s["lon"], s["lat"]))
+
+
+def features(doc):
+    out = []
+    for f in doc["features"]:
+        year = f["properties"]["year"]
+        for rings in geodata.polygons(f["geometry"]):
+            outer = np.asarray(rings[0], dtype=float)
+            out.append((year, rings, (*outer.min(0), *outer.max(0)), f.get("id")))
+    return out
+
+
+def overlaps(a, b):
+    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
+
+
+def contains(outer, inner):
+    return outer[0] <= inner[0] and outer[1] <= inner[1] and outer[2] >= inner[2] and outer[3] >= inner[3]
+
+
+def prodes_sources(cache):
+    pilot = []
+    for layer in src.LAYERS:
+        path = cache / (layer.split(":")[0] + ".geojson")
+        if path.is_file():
+            pilot += features(json.loads(path.read_bytes()))
+    return pilot
+
+
+def rings_prodes(site, polys, covered):
+    """Hectares por raio e ano; nulo quando o recorte baixado não cobre o círculo."""
+    out = {}
+    for km in RADII:
+        if not covered or not contains(covered, bbox(site["lon"], site["lat"], km)):
+            out[km] = None
+            continue
+        area = cover([disk(site["lon"], site["lat"], km)])
+        near = [p for p in polys if overlaps(p[2], bbox(site["lon"], site["lat"], km))]
+        row = []
+        for y in YEARS:
+            shapes = [p[1] for p in near if p[0] == y]
+            row.append(
+                round(geodata.hectares(geodata.intersect(cover(shapes), area), LAT0), 1) if shapes else 0.0
+            )
+        out[km] = row
+    return out
+
+
+def mesh(cache):
+    """Malha municipal simplificada para desenho, se já baixada."""
+    path = cache / "national/br_municipios.geojson"
+    if not path.is_file():
+        return None
+    out = {}
+    for f in json.loads(path.read_bytes())["features"]:
+        parts = []
+        for rings in geodata.polygons(f["geometry"]):
+            ring = rings[0]
+            if len(ring) < 4:
+                continue
+            simple = geodata.simplify(ring, 0.02)
+            if len(simple) >= 4:
+                parts.append("M" + "L".join(f"{x:.2f} {-y:.2f}" for x, y in simple) + "Z")
+        out[str(f["properties"]["codarea"])] = "".join(parts)
+    return out
+
+
+def ndvi_table(cache):
+    path = cache / "national/ndvi.csv"
+    out = defaultdict(list)
+    if path.is_file():
+        with path.open(encoding="utf-8-sig", newline="") as f:
+            for r in csv.DictReader(f):
+                out[r["site"]].append(
+                    [int(r["year"]), r["season"], r["date"], float(r["ndvi"]), float(r["valid_pct"])]
+                )
+    return out
+
+
+def locations(dest, edition, source):
+    """Locais com município; usado também pelo download."""
+    cache = dest / "territory_sources"
+    identity = audit_blocks(edition)
+    found = points_in_reports(source, edition, identity)
+    cities = municipal.landcover(cache)
+    _, totals, names, detections = municipal.fires(cache)
+    by_name = {municipal.key(c["name"], c["uf"]): code for code, c in cities.items()}
+    sites, discarded = [], 0
+    for s in cluster(found):
+        i, km = municipal.locate(s["lon"], s["lat"], detections)
+        code = by_name.get(names[i])
+        if km > municipal.FAR_KM or code is None:
+            discarded += 1
+            continue
+        rows = [identity[b] for b in s.pop("blocks")]
+        audits = {(r["holder"], r["year"], r["days"] or r["document"], r["version"]) for r in rows}
+        s["keys"] = audits
+        s.update(
+            id=f"L{len(sites) + 1:03d}",
+            key=site_key(s["lon"], s["lat"]),
+            code=code,
+            mun=cities[code]["name"],
+            uf=cities[code]["uf"],
+            audits=len(audits),
+            years=sorted({int(r["year"]) for r in rows if r["year"]}),
+            holders=sorted({r["name"] for r in rows}),
+        )
+        sites.append(s)
+    return sites, discarded, detections, totals
+
+
+def build(dest, edition, source):
+    cache = dest / "territory_sources"
+    sites, discarded, (lon, lat, _), totals = locations(dest, edition, source)
+    year = np.repeat(np.array(municipal.FIRE_YEARS), [totals[y] for y in municipal.FIRE_YEARS])
+    require(len(year) == len(lon), "focos sem ano")
+    pilot = prodes_sources(cache)
+    ndvi = ndvi_table(cache)
+    drawn, polygons = set(), []
+    cited = defaultdict(lambda: [set(), 0])
+    for s in sites:
+        cited[s["code"]][0].update(s.pop("keys"))
+        cited[s["code"]][1] += 1
+    for s in sites:
+        print(f"Local {s['id']} de {len(sites)} · {s['mun']}/{s['uf']}", flush=True)
+        box = bbox(s["lon"], s["lat"], max(RADII))
+        near = (lon >= box[0]) & (lon <= box[2]) & (lat >= box[1]) & (lat <= box[3]) & (year >= YEARS[0])
+        x, y, t = lon[near].astype(float), lat[near].astype(float), year[near]
+        d = distance(s["lon"], s["lat"], x, y)
+        s["fires"] = {km: [int(((d <= km) & (t == a)).sum()) for a in YEARS] for km in RADII}
+        s["points"] = []
+        for a in YEARS:
+            ix = np.flatnonzero((d <= DRAW_KM) & (t == a))
+            ix = ix[:: max(1, int(np.ceil(len(ix) / MAX_FIRES)))]
+            s["points"].append([[round(float(x[i]), 3), round(float(y[i]), 3)] for i in ix])
+
+        own = cache / "national" / f"prodes_{s['key']}.geojson"
+        if own.is_file():
+            doc = json.loads(own.read_bytes())
+            polys, covered = features(doc), doc["bbox_requested"]
+        else:
+            polys, covered = pilot, src.BOX if pilot else None
+        s["prodes"] = rings_prodes(s, polys, covered)
+        view = bbox(s["lon"], s["lat"], DRAW_KM)
+        for p in polys:
+            if p[0] in YEARS and overlaps(p[2], view) and max(p[2][2] - p[2][0], p[2][3] - p[2][1]) > 0.003:
+                mark = (p[0], tuple(round(float(v), 4) for v in p[2]))
+                if mark not in drawn:
+                    drawn.add(mark)
+                    polygons.append(
+                        [p[0], [round(float(v), 3) for v in p[2]], geodata.simplify(p[1][0], 0.001)]
+                    )
+        s["ndvi"] = ndvi.get(s.pop("key"), None)
+    return dict(
+        cited={code: [len(audits), n] for code, (audits, n) in cited.items()},
+        audits_located=len(set().union(*(a for a, _ in cited.values()))) if cited else 0,
+        radii=list(RADII),
+        years=YEARS,
+        sites=sites,
+        polygons=polygons,
+        mesh=mesh(cache),
+        discarded=discarded,
+    )
