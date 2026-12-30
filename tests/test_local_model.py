@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pipeline import cleanup
 from pipeline import local_model as lm
 
 
@@ -153,17 +152,6 @@ class Pilot(unittest.TestCase):
         self.assertEqual(self.assess("5.2.2", t, "nao"), "NA")
         self.assertEqual(self.assess("5.2.2", t, "incerto"), "U")
         self.assertEqual(self.assess("5.2.2", "Nada consta.", "nao"), "U")
-
-    def test_cleanup(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            r = Path(tmp)
-            (r / "scripts" / "old").mkdir(parents=True)
-            (r / "scripts" / "test.py").touch()
-            (r / "data").mkdir()
-            cleanup(r)
-            self.assertFalse((r / "scripts" / "old").exists())
-            self.assertTrue((r / "scripts" / "test.py").exists())
-            self.assertTrue((r / "data").exists())
 
     def screen(self, code, text, status):
         return lm.guard(

@@ -26,6 +26,15 @@ Por padrão a entrada é `outputs/extraction_v203`. A reprodução utiliza `page
 
 Para PDFs digitalizados, disponibilize o Tesseract com por, eng e spa. Confira o diagnóstico de OCR no resumo da extração. A análise de blocos requer pelo menos uma sequência completa reconhecida de 28 códigos. Relatórios fora desse padrão aparecem na cobertura quando há blocos no corpus.
 
+## Resultados consolidados e fontes
+
+```powershell
+& .\.venv\Scripts\python.exe .\pipeline.py --verify-data
+& .\.venv\Scripts\python.exe .\pipeline.py --results
+```
+
+`--results` lê a síntese publicada, confere os hashes e grava `results/<hash>/` na edição: `RESULTADOS.md`, `audits.csv`, `by_year.csv`, `criteria.csv`, `groups.csv`, `sensitivity.csv`, `checks.csv`, `se_review.csv` e `summary.json`. Não relê PDFs nem muda classificações. O indicador principal é o saldo observado entre C e NC, com a cobertura ao lado. SE fica fora do saldo. Auditorias com textos idênticos no mesmo ano e versão são contadas uma vez. Os painéis HTML anteriores ainda usam a convenção SE = −1. Camadas de dados em [data/README.md](data/README.md), agentes e regras de manutenção em [AGENTS.md](AGENTS.md).
+
 ## Estrutura
 
 - `pipeline.py` lê os argumentos e chama `runner.build`. Use `--no-browser` para processamento em lote e `--output` para outro destino.
@@ -176,10 +185,6 @@ Com Python 3.12, use a última edição do pipeline. A opção --pilot 0 prepara
 Apenas trechos originais de blocos com pista exclusiva 4.0 podem entrar. A chave do bloco impede cruzar documentos e blocos. Um bloco pode abranger várias fazendas e períodos. Verifique o alinhamento na revisão. A proposta não entra no escore. A checagem literal não prova a interpretação.
 
 Com Ollama local em execução, use ollama pull qwen3:8b e depois python pipeline.py --pilot 5. O comando lê a última edição e limita novas chamadas ao servidor local. Repita para avançar em lotes. A opção --pilot 155 cobre até 155 novas chamadas. O cache na edição inclui a identidade do modelo e a requisição na chave. Respostas inválidas ficam em U e podem ser tentadas novamente. model_suggestions.csv contém propostas, justificativas e trechos citados. Compare com decisões independentes por indicador antes de promover qualquer proposta.
-
-## Limpeza
-
-python pipeline.py --cleanup-empty remove apenas diretórios vazios nas árvores scripts, notebooks, experiments e legacy da raiz. Preserva arquivos, links, junções, insumos e resultados. Não use git clean para essa finalidade.
 
 ### Conferência do piloto
 
