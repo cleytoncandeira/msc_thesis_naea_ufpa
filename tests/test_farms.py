@@ -22,6 +22,7 @@ class Truncating:
     points = [("a", -55.9, -12.9), ("b", -55.1, -12.9), ("c", -55.9, -12.1), ("d", -55.1, -12.1)]
 
     def get(self, url, params, timeout):
+        assert params["version"] == "1.0.0" and "typeName" in params
         box = [float(v) for v in params["CQL_FILTER"].split("BBOX(geom,")[1].split(")")[0].split(",")]
         hit = [{"id": i} for i, x, y in self.points if box[0] <= x <= box[2] and box[1] <= y <= box[3]]
         return Reply({"numberMatched": len(hit), "features": hit[:2]})
@@ -46,6 +47,27 @@ class FarmTests(unittest.TestCase):
     def test_truncated_wfs_is_split_until_complete(self):
         found = fetch_national.wfs_features(Truncating(), "x", [-56, -13, -55, -12])
         self.assertEqual(sorted(found), ["a", "b", "c", "d"])
+
+    def test_empty_probe_aborts_and_old_files_are_ignored(self):
+        class Empty:
+            def get(self, url, params, timeout):
+                return Reply({"numberMatched": 0, "features": []})
+
+        with self.assertRaises(ValueError):
+            fetch_national.probe(Empty(), {"amazon": "a", "cerrado": "c"})
+        self.assertFalse(farms.current({"features": []}))
+
+    def test_request_retries_before_giving_up(self):
+        calls = []
+
+        def flaky():
+            calls.append(1)
+            if len(calls) < 3:
+                raise OSError("rede")
+            return Reply({})
+
+        fetch_national.request(flaky, wait=0)
+        self.assertEqual(len(calls), 3)
 
     def test_every_biome_layer_is_required(self):
         xml = "".join(f"<Name>prodes-{b}-nb:yearly_deforestation</Name>" for b in fetch_national.BIOMES)

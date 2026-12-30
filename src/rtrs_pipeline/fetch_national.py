@@ -7,11 +7,13 @@ Coordenadas dos locais são enviadas como recorte aos serviços públicos consul
 import csv
 import json
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
 
 from . import farms
+from . import territory_sources as src
 from .integrity import require
 
 MESH = (
@@ -24,6 +26,7 @@ BIOMES = ("amazon", "cerrado", "mata-atlantica", "caatinga", "pampa", "pantanal"
 NDVI_YEARS = range(2019, 2026)
 SEASONS = {"safra (jan-fev)": ("01-01", "02-28"), "seca (ago)": ("08-01", "08-31")}
 PAGE_LIMIT = 40  # subdivisões máximas de um recorte
+TRIES = 3
 
 
 def save(path, text):
@@ -33,12 +36,30 @@ def save(path, text):
     tmp.replace(path)
 
 
+def log(folder, message):
+    print(message, flush=True)
+    with (folder / "download.log").open("a", encoding="utf-8") as f:
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}\n")
+
+
+def request(call, *args, wait=2.0, **kwargs):
+    """Repete em caso de falha de rede ou erro do servidor."""
+    for attempt in range(1, TRIES + 1):
+        try:
+            r = call(*args, **kwargs)
+            r.raise_for_status()
+            return r
+        except Exception:
+            if attempt == TRIES:
+                raise
+            time.sleep(wait * attempt**2)
+
+
 def fetch_mesh(http, folder):
     path = folder / "br_municipios.geojson"
     if path.is_file():
         return
-    r = http.get(MESH, timeout=(20, 300))
-    r.raise_for_status()
+    r = request(http.get, MESH, timeout=(20, 300))
     doc = r.json()
     require(len(doc["features"]) >= 5500, "malha municipal incompleta")
     save(path, json.dumps(doc))
@@ -62,15 +83,16 @@ def biome_layers(xml):
 
 def wfs_features(http, layer, box, budget=PAGE_LIMIT):
     """Feições do recorte; divide o recorte quando o servidor trunca a resposta."""
-    r = http.get(
+    # 1.0.0 mantém a ordem longitude, latitude; na 2.0.0 o BBOX voltava vazio.
+    r = request(
+        http.get,
         WFS,
         params=dict(
             service="WFS",
-            version="2.0.0",
+            version=farms.WFS_VERSION,
             request="GetFeature",
-            typeNames=layer,
+            typeName=layer,
             outputFormat="application/json",
-            srsName="EPSG:4674",
             CQL_FILTER=(
                 f"BBOX(geom,{box[0]:.5f},{box[1]:.5f},{box[2]:.5f},{box[3]:.5f})"
                 f" AND year BETWEEN {farms.YEARS[0]} AND {farms.YEARS[-1]}"
@@ -78,8 +100,10 @@ def wfs_features(http, layer, box, budget=PAGE_LIMIT):
         ),
         timeout=(20, 300),
     )
-    r.raise_for_status()
-    doc = r.json()
+    try:
+        doc = r.json()
+    except ValueError:
+        raise ValueError("servidor respondeu sem JSON: " + " ".join(r.text.split())[:200]) from None
     matched = doc.get("numberMatched")
     require(isinstance(matched, int), "resposta WFS sem contagem")
     if matched == len(doc["features"]):
@@ -99,14 +123,21 @@ def wfs_features(http, layer, box, budget=PAGE_LIMIT):
 
 def fetch_prodes(http, folder, site, layers):
     path = folder / f"prodes_{farms.site_key(site['lon'], site['lat'])}.geojson"
-    if path.is_file():
+    if path.is_file() and farms.current(json.loads(path.read_bytes())):
         return
     box = [float(v) for v in farms.bbox(site["lon"], site["lat"], max(farms.RADII) + 1)]
     found = []
     for layer in layers.values():
         # Uma camada que falha interrompe o local: cobertura parcial viraria zero falso.
         found += wfs_features(http, layer, box).values()
-    save(path, json.dumps({"type": "FeatureCollection", "bbox_requested": box, "features": found}))
+    doc = {"type": "FeatureCollection", "wfs": farms.WFS_VERSION, "bbox_requested": box, "features": found}
+    save(path, json.dumps(doc))
+
+
+def probe(http, layers):
+    """O recorte do piloto tem desmatamento conhecido: resposta vazia indica consulta errada."""
+    found = sum(len(wfs_features(http, layers[b], list(src.BOX))) for b in ("amazon", "cerrado"))
+    require(found > 0, "consulta ao PRODES voltou vazia onde há dados; nada foi gravado")
 
 
 def ndvi_value(red, nir, scl, offset):
@@ -153,7 +184,8 @@ def site_ndvi(http, site):
     rows = []
     for year in NDVI_YEARS:
         for season, (a, b) in SEASONS.items():
-            r = http.post(
+            r = request(
+                http.post,
                 STAC,
                 json={
                     "collections": ["sentinel-2-l2a"],
@@ -165,7 +197,6 @@ def site_ndvi(http, site):
                 },
                 timeout=(20, 120),
             )
-            r.raise_for_status()
             for item in r.json()["features"]:
                 red, nir, scl = read_scene(item, site)
                 value, valid = ndvi_value(red, nir, scl, boa_offset(item["properties"]))
@@ -184,7 +215,7 @@ def site_ndvi(http, site):
     return rows
 
 
-def parallel(label, jobs, workers):
+def parallel(folder, label, jobs, workers):
     failures = []
     with ThreadPoolExecutor(workers) as pool:
         futures = {pool.submit(fn): name for name, fn in jobs.items()}
@@ -193,10 +224,9 @@ def parallel(label, jobs, workers):
                 yield future.result()
                 print(f"{label} {i}/{len(jobs)} · {futures[future]}", flush=True)
             except Exception as error:  # um local com falha não derruba os demais
-                failures.append(f"{futures[future]}: {error}")
-                print(f"{label} {i}/{len(jobs)} · {futures[future]} FALHOU: {error}", flush=True)
-    if failures:
-        print(f"{label}: {len(failures)} falha(s). Rode de novo para completar.", flush=True)
+                failures.append(futures[future])
+                log(folder, f"{label} {i}/{len(jobs)} · {futures[future]} FALHOU: {type(error).__name__}: {error}")
+    log(folder, f"{label}: {len(jobs) - len(failures)} ok, {len(failures)} falha(s)")
 
 
 def run(dest, edition, source):
@@ -210,18 +240,18 @@ def run(dest, edition, source):
 
     try:
         fetch_mesh(http, folder)
-        print("Malha municipal pronta", flush=True)
+        log(folder, "Malha municipal pronta")
     except Exception as error:
-        print(f"Malha municipal FALHOU: {error}", flush=True)
+        log(folder, f"Malha municipal FALHOU: {error}")
 
     try:
-        r = http.get(WFS, params=dict(service="WFS", version="2.0.0", request="GetCapabilities"), timeout=(20, 180))
-        r.raise_for_status()
-        layers = biome_layers(r.text)
+        params = dict(service="WFS", version=farms.WFS_VERSION, request="GetCapabilities")
+        layers = biome_layers(request(http.get, WFS, params=params, timeout=(20, 180)).text)
+        probe(http, layers)
         jobs = {s["id"]: (lambda s=s: fetch_prodes(http, folder, s, layers)) for s in sites}
-        list(parallel("PRODES", jobs, 3))
+        list(parallel(folder, "PRODES", jobs, 3))
     except Exception as error:
-        print(f"PRODES FALHOU: {error}", flush=True)
+        log(folder, f"PRODES FALHOU: {type(error).__name__}: {error}")
 
     path = folder / "ndvi.csv"
     rows = []
@@ -234,7 +264,7 @@ def run(dest, edition, source):
         for s in sites
         if farms.site_key(s["lon"], s["lat"]) not in done
     }
-    for new in parallel("NDVI", jobs, 6):
+    for new in parallel(folder, "NDVI", jobs, 6):
         rows += new
         if rows:
             with path.open("w", encoding="utf-8-sig", newline="") as f:

@@ -19,6 +19,7 @@ YEARS = list(range(2017, 2026))
 JOIN_KM = 1.0
 DRAW_KM = 25
 MAX_FIRES = 200
+WFS_VERSION = "1.0.0"
 LAT0, ROWS = -35.0, int(42 / geodata.DLAT)
 
 
@@ -96,6 +97,11 @@ def features(doc):
             outer = np.asarray(rings[0], dtype=float)
             out.append((year, rings, (*outer.min(0), *outer.max(0)), f.get("id")))
     return out
+
+
+def current(doc):
+    """Recortes gravados por consultas antigas vinham vazios e não valem."""
+    return doc.get("wfs") == WFS_VERSION
 
 
 def overlaps(a, b):
@@ -223,8 +229,8 @@ def build(dest, edition, source):
             s["points"].append([[round(float(x[i]), 3), round(float(y[i]), 3)] for i in ix])
 
         own = cache / "national" / f"prodes_{s['key']}.geojson"
-        if own.is_file():
-            doc = json.loads(own.read_bytes())
+        doc = json.loads(own.read_bytes()) if own.is_file() else {}
+        if current(doc):
             polys, covered = features(doc), doc["bbox_requested"]
         else:
             polys, covered = pilot, src.BOX if pilot else None
