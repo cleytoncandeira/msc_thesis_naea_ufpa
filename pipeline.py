@@ -32,6 +32,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     src = parser.add_mutually_exclusive_group()
     src.add_argument(
+        "--consolidate",
+        action="store_true",
+        help="Recriar painel, agentes e banco consolidado sem baixar fontes brutas",
+    )
+    src.add_argument(
         "--brazil",
         action="store_true",
         help="Comparar o acervo com a soja e sinais ambientais nas 27 UFs",
@@ -172,6 +177,14 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
+    if args.consolidate:
+        from rtrs_pipeline.runner import consolidate
+
+        root = dest / (dest / "LATEST").read_text().strip()
+        print(consolidate(root))
+        if not args.no_browser:
+            webbrowser.open((root / "Observatorio_Integrado_RTRS.html").as_uri())
+        return
     if args.brazil:
         from rtrs_pipeline.runner import brazil
 

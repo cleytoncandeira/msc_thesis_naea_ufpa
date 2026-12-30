@@ -268,3 +268,10 @@ def brazil(root):
 
     build(root)
     return observatory(root)
+
+
+def consolidate(root):
+    from .consolidate import build
+
+    observatory(root)
+    return build(root)

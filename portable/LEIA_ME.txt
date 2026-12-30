@@ -1,0 +1,28 @@
+OBSERVATÓRIO RTRS BRASIL  •  EDIÇÃO PRIVADA
+
+Execute o ZIP diretamente com Python 3.12. A abertura funciona offline e não exige instalar bibliotecas.
+A primeira execução extrai e confere os arquivos em Documents/RTRS_Brasil, dentro da sua pasta de usuário.
+Para reabrir, use o mesmo comando ou abra outputs/observatorio/data/Observatorio_Integrado_RTRS.html.
+O pacote não modifica seu repositório existente. Para escolher outro destino, acrescente --destino "D:\Pesquisa".
+Se houver alterações locais, a abertura pelo ZIP preserva a pasta e instala outra cópia da edição original.
+Abra o HTML da pasta modificada diretamente para ver seus próprios resultados.
+
+BANCO E FONTES
+Em outputs/observatorio/data, consolidado.duckdb contém a base analítica e o catálogo de tabelas.
+Use consultas.sql no DuckDB 2.0.1. A pasta data/external_data/audit_reports contém os PDFs privados.
+Use LATEST dentro de cada etapa para identificar a edição. A tabela de municípios está em national/<edição>/brazil/<edição>/municipios.csv.
+A matriz revisada está em full_review/synthesis/<edição>/matrix.csv. A pasta fontes contém a relação de downloads públicos.
+Os dados de município contextualizam os relatórios. Proximidade e interseção não comprovam certificação ou infração.
+O banco mantém tabelas históricas no esquema main. Para a análise atual use os esquemas auditoria, territorio, ambiente e brasil.
+
+RECONSTRUÇÃO OPCIONAL
+Na pasta desta edição, em PowerShell com Python 3.12 e as dependências de requirements.txt, rode
+python .\pipeline.py --consolidate
+Essa rotina recria os agentes determinísticos, o painel e o banco consolidado a partir das tabelas já processadas.
+Feche o banco antes de reconstruir. Para preparar um ambiente pela primeira vez, com internet, rode
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe .\pipeline.py --consolidate
+A reextração e os cruzamentos geográficos brutos são etapas separadas descritas em REVISAO.md.
+Não estão incluídos os mosaicos e arquivos nacionais brutos de vários GB, os modelos Ollama nem o instalador do Tesseract.
+O pacote inclui os resultados calculados. Não envie os dados privados a repositórios ou serviços públicos.
