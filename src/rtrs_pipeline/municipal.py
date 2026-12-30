@@ -131,11 +131,23 @@ def fires(cache):
 def locate(lon, lat, detections):
     """Município da maioria das detecções mais próximas e a distância da primeira."""
     x, y, who = detections
-    d = ((x - lon) * np.float32(np.cos(np.radians(lat)))) ** 2 + (y - lat) ** 2
-    near = np.argpartition(d, NEIGHBOURS)[:NEIGHBOURS]
-    near = near[np.argsort(d[near])]
+    squeeze = np.float32(np.cos(np.radians(lat)))
+
+    def nearest(ix):
+        d = ((x[ix] - lon) * squeeze) ** 2 + (y[ix] - lat) ** 2
+        order = np.argpartition(d, NEIGHBOURS)[:NEIGHBOURS]
+        order = order[np.argsort(d[order])]
+        return ix[order], d[order]
+
+    # quase sempre os vizinhos estão a menos de meio grau: evita medir o país inteiro
+    ix = np.flatnonzero((np.abs(y - lat) < 0.5) & (np.abs(x - lon) < 0.5))
+    near = d = None
+    if len(ix) > NEIGHBOURS:
+        near, d = nearest(ix)
+    if near is None or d[-1] > (0.5 * squeeze) ** 2:
+        near, d = nearest(np.arange(len(x)))
     best = Counter(who[near].tolist()).most_common(1)[0][0]
-    return best, float(np.sqrt(d[near[0]])) * 111.2
+    return best, float(np.sqrt(d[0])) * 111.2
 
 
 def audit_points(source, edition):

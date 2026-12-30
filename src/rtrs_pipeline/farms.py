@@ -7,6 +7,7 @@ Só numpy. O que falta baixar fica como nulo, nunca como zero.
 import csv
 import json
 from collections import defaultdict
+from functools import lru_cache
 
 import numpy as np
 
@@ -59,7 +60,11 @@ def audit_blocks(edition):
         return {r["block_id"]: r for r in csv.DictReader(f) if not r["excluded"]}
 
 
-def points_in_reports(source, edition, identity):
+def points_in_reports(source, edition, identity, town):
+    """Coordenadas de cada bloco. `town(lon, lat)` dá o nome normalizado do município do ponto.
+
+    Pares separados por outras colunas só valem se o relatório escreve o município onde caem.
+    """
     with (edition / "full_review/versions.csv").open(encoding="utf-8-sig", newline="") as f:
         spans = {r["block_id"]: (int(r["start"]), int(r["end"])) for r in csv.DictReader(f)}
     pages = {}
@@ -67,13 +72,19 @@ def points_in_reports(source, edition, identity):
         for line in f:
             r = json.loads(line)
             pages[r["document_id"], r["page_number"]] = r["text"]
+    plain = defaultdict(str)
+    for (document, _), text in pages.items():
+        plain[document] += municipal.key(text, "")[0]
     found = defaultdict(set)
     for block, r in identity.items():
         first, last = spans[block]
         for page in range(first, last + 1):
             text = pages.get((r["document"], page), "")
-            for x, y, _, _ in coordinates.parse(text, municipal.BRAZIL):
-                found[round(x, 4), round(y, 4)].add(block)
+            near = {(x, y) for x, y, _, _ in coordinates.parse(text, municipal.BRAZIL)}
+            for x, y, _, _ in coordinates.parse(text, municipal.BRAZIL, loose=True):
+                name = None if (x, y) in near else town(x, y)
+                if (x, y) in near or (name and name in plain[r["document"]]):
+                    found[round(x, 4), round(y, 4)].add(block)
     return found
 
 
@@ -175,9 +186,15 @@ def locations(dest, edition, source):
     """Locais com município; usado também pelo download."""
     cache = dest / "territory_sources"
     identity = audit_blocks(edition)
-    found = points_in_reports(source, edition, identity)
     cities = municipal.landcover(cache)
     _, totals, names, detections = municipal.fires(cache)
+
+    @lru_cache(maxsize=None)
+    def town(lon, lat):
+        i, km = municipal.locate(lon, lat, detections)
+        return None if km > municipal.FAR_KM else names[i][0]
+
+    found = points_in_reports(source, edition, identity, town)
     by_name = {municipal.key(c["name"], c["uf"]): code for code, c in cities.items()}
     sites, discarded = [], 0
     for s in cluster(found):

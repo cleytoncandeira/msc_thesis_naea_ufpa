@@ -333,8 +333,16 @@ O recorte base utiliza uma posição por chave de auditoria candidata e critéri
 
 Os registros de produção são contados uma vez por evento e critério mencionado e fracionados entre princípios distintos nas correlações e perfis. Perfis de Ward usam a composição entre nomes com eventos. As correlações de Spearman usam contagens fracionadas por auditoria e permutação bilateral, com Holm nos dois recortes principais. Os dois filtros adicionais avaliam sensibilidade descritiva. Ausência de evento, identidade jurídica, reincidência e classificação de cumprimento exigem verificação própria. O painel não modifica os escores existentes.
 
+## Coordenadas dos relatórios
+
+Lidas em graus-minutos-segundos ou decimais, com ou sem hemisfério, inclusive nas tabelas de
+unidades de certificados em grupo (`coordinates.py`). Quando latitude e longitude vêm separadas
+por outras colunas, o ponto só vale se o relatório escreve o município onde ele cai. Coordenadas
+impossíveis (ex.: 73 minutos) são recusadas, não corrigidas.
+
 ## Regra x evidência
 
+A página `Confronto.html`, na pasta do painel, apresenta a comparação (uso local).
 Compara, por auditoria, o veredito dos critérios 4.4 (conversão de áreas naturais) e 4.2 (fogo)
 com o PRODES e os focos de calor dentro do imóvel do CAR que contém a coordenada citada.
 O CAR é o atual do SICAR, não o do ano auditado. Divergência não é prova de infração.

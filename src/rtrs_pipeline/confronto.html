@@ -51,12 +51,13 @@ const GROUPS=[
  ['olhar','SE','sinal','Para conferir primeiro','Há sinal no satélite e o veredito ainda não foi lido'],
  ['nc','NC','sinal','Os dois apontam problema','Relatório marca não conformidade e há sinal'],
  ['c','C','sinal','Possível divergência','Relatório marca conforme e há sinal'],
- ['resto',null,'sem_sinal','Sem sinal no satélite','Nada foi detectado dentro do imóvel']];
+ ['resto',null,'sem_sinal','Sem sinal no satélite','Nada foi detectado dentro do imóvel'],
+ ['falta',null,'sem_imovel','Ainda sem imóvel','Há coordenada, mas o CAR não foi consultado ou não tem imóvel no ponto']];
 const S={q:'4.4',g:'olhar',i:0,p:null};
 let marks={};try{marks=JSON.parse(localStorage.getItem('confronto')||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem('confronto',JSON.stringify(marks))}catch(e){}};
 const short=t=>{const m=t.split(', ');return m.length>2?`${m[0]} e mais ${m.length-1} municípios`:t};
-const inGroup=(c,g)=>g[2]==='sinal'?c.evidence==='sinal'&&c.status===g[1]:c.evidence!=='sinal';
+const inGroup=(c,g)=>g[2]==='sinal'?c.evidence==='sinal'&&c.status===g[1]:c.evidence===g[2];
 const cases=()=>D.cases.filter(c=>c.criterion===S.q&&inGroup(c,GROUPS.find(g=>g[0]===S.g))).sort((a,b)=>b.value-a.value);
 const first=c=>S.q==='4.4'?2017:c.year-1;
 const series=(p,c)=>(S.q==='4.4'?p.prodes:p.fires)||{};
@@ -106,13 +107,13 @@ function detail(c){
   <textarea id="note" placeholder="Observação (opcional)">${esc(m.obs)}</textarea></div>`;
 }
 function render(){
-  const q=D.cases.filter(c=>c.criterion===S.q),yes=q.filter(c=>c.evidence==='sinal').length,list=cases();
+  const q=D.cases.filter(c=>c.criterion===S.q),yes=q.filter(c=>c.evidence==='sinal').length,missing=q.filter(c=>c.evidence==='sem_imovel').length,list=cases();
   S.i=Math.min(S.i,Math.max(list.length-1,0));
   const marked=Object.values(marks).filter(m=>m.v).length;
   $('#main').innerHTML=`<h2 style="margin-top:0"><b>1</b>Escolha a pergunta</h2>
   <div class="two">${Object.entries(Q).map(([k,x])=>`<button data-q="${k}" aria-pressed="${k===S.q}"><strong>${x.ask}</strong><br><small>${x.sub}</small></button>`).join('')}</div>
   <h2><b>2</b>Veja o resumo</h2>
-  <p>${num(q.length)} auditorias citam uma coordenada que dá para comparar: <b>${num(yes)} ${Q[S.q].yes}</b> no imóvel e ${num(q.length-yes)} ${Q[S.q].no}. Sinal no satélite não prova infração: ${S.q==='4.4'?'a retirada de vegetação pode ter sido autorizada':'o foco pode ter vindo de fora ou não ser queima do produtor'}.</p>
+  <p>Em ${num(q.length)} auditorias o programa leu uma coordenada no relatório. Em ${num(q.length-missing)} delas há imóvel do CAR para comparar: <b>${num(yes)} ${Q[S.q].yes}</b> e ${num(q.length-missing-yes)} ${Q[S.q].no}.${missing?` As outras ${num(missing)} ainda não têm imóvel: rode o atualizar_mapas.bat para consultar o CAR dos locais novos.`:''} Sinal no satélite não prova infração: ${S.q==='4.4'?'a retirada de vegetação pode ter sido autorizada':'o foco pode ter vindo de fora ou não ser queima do produtor'}.</p>
   <div class="groups">${GROUPS.map(g=>`<button data-g="${g[0]}" aria-pressed="${g[0]===S.g}"><b class="big">${num(q.filter(c=>inGroup(c,g)).length)}</b><strong>${g[3]}</strong><br><small>${g[4]}</small></button>`).join('')}</div>
   <h2><b>3</b>Abra um caso e registre a sua leitura</h2>
   <p class="muted">${num(marked)} leitura(s) registrada(s). <button data-export="1">Baixar minhas leituras (CSV)</button></p>
