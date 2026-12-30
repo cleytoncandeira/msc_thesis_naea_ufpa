@@ -205,9 +205,9 @@ def table(units, audits, verdicts, holders, sites, parcels, distance, join_km):
                 if f["point"]:
                     known[holders[unit][0]].setdefault(key, f["point"])
 
-    def parcel_at(point):
+    def near_site(point):
         near = sorted((float(distance(s["lon"], s["lat"], *point)), s["id"]) for s in sites)
-        return parcels.get(near[0][1]) if near and near[0][0] <= join_km else None
+        return near[0][1] if near and near[0][0] <= join_km else None
 
     out = []
     for unit, year in audits.items():
@@ -217,7 +217,7 @@ def table(units, audits, verdicts, holders, sites, parcels, distance, join_km):
             if not point:
                 point = known[holder].get(key)
                 origin = "outra_auditoria" if point else "sem_coordenada"
-            found = parcel_at(point) if point else None
+            found = parcels.get(near_site(point)) if point else None
             row = dict(
                 unit=unit,
                 group=group,
@@ -228,6 +228,8 @@ def table(units, audits, verdicts, holders, sites, parcels, distance, join_km):
                 location=origin,
                 coordinates=f"{point[1]:.4f}, {point[0]:.4f}" if point else "",
                 car=found["code"] if found else "",
+                key=key,
+                site=near_site(point) if point else None,
             )
             for criterion, rule in car.RULES.items():
                 label = criterion.replace(".", "_")
@@ -236,6 +238,44 @@ def table(units, audits, verdicts, holders, sites, parcels, distance, join_km):
                 row[f"satellite_{label}"] = "" if value is None else value
             out.append(row)
     return sorted(out, key=lambda r: (r["group"], r["year"], r["farm"]))
+
+
+def cases(rows, verdicts, sites):
+    """Um caso de confronto por filial e critério, amparado pelo relatório da matriz."""
+    by_id = {s["id"]: s for s in sites}
+    out = []
+    for r in rows:
+        place = by_id.get(r["site"])
+        for criterion in car.RULES:
+            label = criterion.replace(".", "_")
+            _, sources, _, passage = verdicts.get((r["unit"], criterion), ("", "", "", ""))
+            value = r[f"satellite_{label}"]
+            if not r["coordinates"]:
+                evidence = "sem_coordenada"
+            elif value == "":
+                evidence = "sem_imovel"
+            else:
+                evidence = "sinal" if value > 0 else "sem_sinal"
+            out.append(
+                dict(
+                    id=f"filial|{criterion}|{r['unit']}|{r['key']}",
+                    farm=r["farm"],
+                    group=r["group"],
+                    criterion=criterion,
+                    year=r["year"],
+                    status=r[f"verdict_{label}"] or "SE",
+                    location="emprestada" if r["location"] == "outra_auditoria" else "propria",
+                    evidence=evidence,
+                    value=value or 0,
+                    sources=sources,
+                    passage=passage,
+                    report=r["report"],
+                    coordinates=r["coordinates"],
+                    places=f"{place['mun']}/{place['uf']}" if place else "",
+                    parcels=[r["car"]] if r["car"] else [],
+                )
+            )
+    return out
 
 
 def build(edition, source, identity, sites, parcels, distance, join_km, towns):
@@ -249,4 +289,8 @@ def build(edition, source, identity, sites, parcels, distance, join_km, towns):
     audits, verdicts, holders = car.corpus_verdicts(edition)
     units = listed(identity, spans, pages, towns)
     rows = table(units, audits, verdicts, holders, sites, parcels, distance, join_km)
-    return rows, coverage(rows, declared(identity, spans, pages), audits, holders)
+    covered = coverage(rows, declared(identity, spans, pages), audits, holders)
+    listed_cases = cases(rows, verdicts, sites)
+    for r in rows:
+        del r["key"], r["site"]
+    return rows, covered, listed_cases

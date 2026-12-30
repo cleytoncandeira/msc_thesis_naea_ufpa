@@ -152,6 +152,7 @@ def build(dest, edition, source):
     coverage = [{COLUMNS.get(k, k): v for k, v in r.items()} for r in farm.pop("coverage")]
     per_property = car.by_property(farm["confront"], farm["parcels"], farm["sites"])
     confront = car.page_data(farm.pop("confront"), farm.pop("parcels"), farm["sites"])
+    confront["members"] = farm.pop("branches")
     farm.pop("rules")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     template = TEMPLATE.read_text(encoding="utf-8")

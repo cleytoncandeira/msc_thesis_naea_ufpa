@@ -358,12 +358,13 @@ def build(dest, edition, source):
                     )
         s["ndvi"] = ndvi.get(s.pop("key"), None)
     towns = {municipal.key(c["name"], c["uf"])[0] for c in municipal.landcover(cache).values()}
-    listed, coverage = members.build(
+    listed, coverage, branches = members.build(
         edition, source, audit_blocks(edition), sites, parcels, distance, JOIN_KM, towns
     )
     return dict(
         members=listed,
         coverage=coverage,
+        branches=branches,
         cited={code: [len(audits), n] for code, (audits, n) in cited.items()},
         audits_located=len(set().union(*(a for a, _ in cited.values()))) if cited else 0,
         radii=list(RADII),
