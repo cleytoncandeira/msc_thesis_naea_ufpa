@@ -233,6 +233,9 @@ def season_ndvi(http, site, year, season):
         timeout=(20, 120),
     )
     for item in r.json()["features"]:
+        # algumas cenas só existem em bucket s3 pago (sem endereço https): passa para a próxima
+        if any(not item["assets"][n]["href"].startswith("https") for n in ("scl", "red", "nir")):
+            continue
         arrays = read_scene(item, site)
         if arrays is None:
             continue
