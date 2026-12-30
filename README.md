@@ -332,3 +332,11 @@ A execução `python pipeline.py --all` também gera Estatisticas_RTRS.html e oi
 O recorte base utiliza uma posição por chave de auditoria candidata e critério. Pontos = C − NC − SE. O escore é o saldo por cem posições classificadas. U fica indeterminado e NA sai da base aplicável. O painel explicita cobertura, limites extremos, intervalos bootstrap por nome, comparação de anos adjacentes e sensibilidade à retirada de cada critério. O ano pertence ao bloco associado. As datas dos fatos e o ano do bloco podem divergir.
 
 Os registros de produção são contados uma vez por evento e critério mencionado e fracionados entre princípios distintos nas correlações e perfis. Perfis de Ward usam a composição entre nomes com eventos. As correlações de Spearman usam contagens fracionadas por auditoria e permutação bilateral, com Holm nos dois recortes principais. Os dois filtros adicionais avaliam sensibilidade descritiva. Ausência de evento, identidade jurídica, reincidência e classificação de cumprimento exigem verificação própria. O painel não modifica os escores existentes.
+
+## Regra x evidência
+
+Compara, por auditoria, o veredito dos critérios 4.4 (conversão de áreas naturais) e 4.2 (fogo)
+com o PRODES e os focos de calor dentro do imóvel do CAR que contém a coordenada citada.
+O CAR é o atual do SICAR, não o do ano auditado. Divergência não é prova de infração.
+SE indica que a leitura automática não confirmou o veredito: o `confronto.csv` da pasta do painel
+traz o trecho e uma coluna em branco para a conclusão do auditor, a preencher por uma pessoa.

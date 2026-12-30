@@ -10,7 +10,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from . import areas, coordinates, geodata, municipal
+from . import areas, car, coordinates, geodata, municipal
 from . import territory_sources as src
 from .integrity import require
 
@@ -219,6 +219,51 @@ def certified_area(edition, places):
     )
 
 
+def parcel(cache, site, polys, covered, fires):
+    """Imóvel do CAR no local, com o que o satélite registrou dentro dele."""
+    path = car.path_for(cache / "national", site["key"])
+    if not path.is_file():
+        return None
+    match, count = car.choose(json.loads(path.read_bytes()), site["lon"], site["lat"])
+    if match is None:
+        return None
+    props, shapes = match
+    box, area = car.bounds(shapes), cover(shapes)
+    prodes = None
+    if covered and contains(covered, box):
+        prodes = {}
+        for y in YEARS:
+            found = [p[1] for p in polys if p[0] == y and overlaps(p[2], box)]
+            if found:
+                prodes[y] = round(geodata.hectares(geodata.intersect(cover(found), area), LAT0), 1)
+    lon, lat, year = fires
+    near = (lon >= box[0]) & (lon <= box[2]) & (lat >= box[1]) & (lat <= box[3]) & (year >= YEARS[0] - 1)
+    ix = np.flatnonzero(near)
+    ix = ix[car.inside(lon[ix], lat[ix], shapes)]
+    return dict(
+        code=props.get("cod_imovel", ""),
+        status=props.get("status_imovel", ""),
+        created=str(props.get("dat_criacao") or "")[:10],
+        declared_ha=props.get("area"),
+        mapped_ha=round(geodata.hectares(area, LAT0), 1),
+        matches=count,
+        box=[round(v, 4) for v in box],
+        rings=[geodata.simplify(r, 0.0002) for rings in shapes for r in rings],
+        prodes=prodes,
+        fires={int(y): int((year[ix] == y).sum()) for y in set(year[ix].tolist())},
+        points=[[round(float(lon[i]), 4), round(float(lat[i]), 4), int(year[i])] for i in ix[:600]],
+    )
+
+
+def confrontation(edition, keys, parcels):
+    audits, verdicts = car.corpus_verdicts(edition)
+    sites_of = defaultdict(set)
+    for site, units in keys.items():
+        for holder, year, when, version in units:
+            sites_of[car.unit_id(holder, year, when, version)].add(site)
+    return car.confront(audits, verdicts, sites_of, parcels)
+
+
 def build(dest, edition, source):
     cache = dest / "territory_sources"
     sites, discarded, (lon, lat, _), totals = locations(dest, edition, source)
@@ -233,6 +278,7 @@ def build(dest, edition, source):
             places[holder][s["uf"], s["code"]] += 1
     certified = certified_area(edition, places)
     cited = defaultdict(lambda: [set(), 0])
+    keys, parcels = {s["id"]: s["keys"] for s in sites}, {}
     for s in sites:
         cited[s["code"]][0].update(s.pop("keys"))
         cited[s["code"]][1] += 1
@@ -256,6 +302,9 @@ def build(dest, edition, source):
         else:
             polys, covered = pilot, src.BOX if pilot else None
         s["prodes"] = rings_prodes(s, polys, covered)
+        found = parcel(cache, s, polys, covered, (lon, lat, year))
+        if found:
+            parcels[s["id"]] = found
         view = bbox(s["lon"], s["lat"], DRAW_KM)
         for p in polys:
             if p[0] in YEARS and overlaps(p[2], view) and max(p[2][2] - p[2][0], p[2][3] - p[2][1]) > 0.003:
@@ -273,6 +322,10 @@ def build(dest, edition, source):
         years=YEARS,
         sites=sites,
         certified=certified,
+        parcels=parcels,
+        confront=confrontation(edition, keys, parcels),
+        rules=car.RULES,
+        car_queried=sum(car.path_for(cache / "national", site_key(s["lon"], s["lat"])).is_file() for s in sites),
         polygons=polygons,
         mesh=mesh(cache),
         discarded=discarded,

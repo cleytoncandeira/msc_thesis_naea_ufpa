@@ -115,6 +115,20 @@ def build(dest, edition, source):
         dict(id=s["id"], municipio=s["mun"], uf=s["uf"], lon=s["lon"], lat=s["lat"], titulares=" | ".join(s.pop("holders")))
         for s in data["farms"]["sites"]
     ]
+    # Trechos dos relatórios também ficam fora da página; seguem em confronto.csv para codificar à mão.
+    review = [
+        dict(
+            r,
+            sites=" | ".join(r["sites"]),
+            properties=" | ".join(r["properties"]),
+            passage=r["passage"],
+            conclusao_do_auditor="",
+            observacao="",
+        )
+        for r in data["farms"]["confront"]
+    ]
+    for r in data["farms"]["confront"]:
+        del r["passage"]
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     template = TEMPLATE.read_text(encoding="utf-8")
     require(template.count("__DATA__") == 1, "molde do painel")
@@ -129,6 +143,8 @@ def build(dest, edition, source):
         write_csv(temp / "geo_checks.csv", geo_checks)
         if sites:
             write_csv(temp / "locais.csv", sites)
+        if review:
+            write_csv(temp / "confronto.csv", review)
         manifest = {
             "documentary": data["doc"]["edition"],
             "territory": geo["territory_edition"],

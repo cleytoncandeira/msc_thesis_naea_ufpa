@@ -8,12 +8,14 @@ import csv
 import json
 import os
 import re
+import shutil
+import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import numpy as np
 
-from . import farms
+from . import car, farms
 from . import territory_sources as src
 from .integrity import require
 
@@ -277,6 +279,61 @@ def read_rows(path):
     return list(found.values())
 
 
+def car_session(requests):
+    """O servidor do CAR só negocia cifras antigas; a verificação do certificado continua ligada."""
+    import ssl
+
+    class Legacy(requests.adapters.HTTPAdapter):
+        def init_poolmanager(self, *args, **kwargs):
+            context = ssl.create_default_context()
+            context.set_ciphers("DEFAULT@SECLEVEL=1")
+            kwargs["ssl_context"] = context
+            return super().init_poolmanager(*args, **kwargs)
+
+    http = requests.Session()
+    http.mount("https://geoserver.car.gov.br", Legacy())
+    return http
+
+
+def car_query(http, query):
+    """Tenta pelo Python; se o certificado falhar, usa o curl do sistema (no Windows, o Schannel)."""
+    import requests
+
+    try:
+        return request(http.get, car.WFS, params=query, timeout=(15, 90)).json()
+    except requests.exceptions.SSLError:
+        curl = shutil.which("curl")
+        if not curl:
+            raise
+        command = [curl, "-sS", "--fail", "--max-time", "90", "-G", car.WFS]
+        for key, value in query.items():
+            command += ["--data-urlencode", f"{key}={value}"]
+        done = subprocess.run(command, capture_output=True)
+        require(done.returncode == 0, "curl: " + done.stderr.decode("utf-8", "replace")[:200])
+        return json.loads(done.stdout)
+
+
+def fetch_car(folder, sites, requests):
+    """Um pedido por local, em fila: o servidor é instável e não é para download em massa."""
+    http = car_session(requests)
+    missing = [s for s in sites if not car.path_for(folder, farms.site_key(s["lon"], s["lat"])).is_file()]
+    ok = found = streak = 0
+    for i, site in enumerate(missing, 1):
+        try:
+            doc = car_query(http, car.params(site["uf"], site["lon"], site["lat"]))
+            require(isinstance(doc.get("features"), list), "resposta do CAR sem feições")
+            save(car.path_for(folder, farms.site_key(site["lon"], site["lat"])), json.dumps(doc))
+            ok, found, streak = ok + 1, found + bool(doc["features"]), 0
+            print(f"CAR {i}/{len(missing)} · {site['id']} · {len(doc['features'])} imóvel(is)", flush=True)
+        except Exception as error:
+            streak += 1
+            log(folder, f"CAR {i}/{len(missing)} · {site['id']} FALHOU: {type(error).__name__}: {error}")
+            if streak == 5:
+                log(folder, "CAR interrompido após 5 falhas seguidas; rode de novo mais tarde")
+                break
+    log(folder, f"CAR: {ok} consultados, {found} com imóvel, de {len(missing)} pendentes")
+
+
 def parallel(folder, label, jobs, workers):
     failures = []
     with ThreadPoolExecutor(workers) as pool:
@@ -316,6 +373,11 @@ def run(dest, edition, source):
         list(parallel(folder, "PRODES", jobs, 2))
     except Exception as error:
         log(folder, f"PRODES FALHOU: {type(error).__name__}: {error}")
+
+    try:
+        fetch_car(folder, sites, requests)
+    except Exception as error:
+        log(folder, f"CAR FALHOU: {type(error).__name__}: {error}")
 
     path = folder / "ndvi.csv"
     rows = read_rows(path)

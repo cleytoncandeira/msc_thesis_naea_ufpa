@@ -1,0 +1,143 @@
+"""CAR do imóvel de cada local e confronto entre o veredito da auditoria e o satélite.
+
+O CAR é a fotografia atual do SICAR: não há versão do ano auditado. O polígono é o que
+contém a coordenada citada no relatório, que não é necessariamente a fazenda inteira.
+"""
+
+import csv
+import hashlib
+import json
+
+import numpy as np
+
+from . import geodata
+from .integrity import require
+
+WFS = "https://geoserver.car.gov.br/geoserver/sicar/ows"
+# Critérios que o satélite consegue testar. `back`: anos anteriores à auditoria considerados.
+RULES = {
+    "4.4": dict(title="Conversão de áreas naturais", evidence="prodes", since=2017, min=6.25, unit="ha de PRODES"),
+    "4.2": dict(title="Uso de fogo", evidence="fires", back=1, min=1, unit="foco(s) de calor"),
+}
+
+
+def path_for(folder, key):
+    return folder / f"car_{key}.geojson"
+
+
+def params(uf, lon, lat):
+    return dict(
+        service="WFS",
+        version="1.0.0",
+        request="GetFeature",
+        typeName=f"sicar:sicar_imoveis_{uf.lower()}",
+        outputFormat="application/json",
+        srsName="EPSG:4674",
+        maxFeatures=25,
+        CQL_FILTER=f"INTERSECTS(geo_area_imovel, POINT({lon:.6f} {lat:.6f}))",
+    )
+
+
+def inside(x, y, shapes):
+    """Quais pontos caem em algum polígono (par-ímpar, então buracos ficam de fora)."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    found = np.zeros(len(x), bool)
+    for rings in shapes:
+        odd = np.zeros(len(x), bool)
+        for ring in rings:
+            a = np.asarray(ring, float)
+            for (x0, y0), (x1, y1) in zip(a[:-1], a[1:]):
+                if y0 != y1:
+                    cross = (y0 > y) != (y1 > y)
+                    odd ^= cross & (x < x0 + (y - y0) * (x1 - x0) / (y1 - y0))
+        found |= odd
+    return found
+
+
+def choose(doc, lon, lat):
+    """O maior cadastro não cancelado que contém o ponto, e quantos o contêm."""
+    matches = []
+    for f in doc.get("features", []):
+        shapes = geodata.polygons(f["geometry"])
+        if inside([lon], [lat], shapes)[0]:
+            matches.append((f["properties"], shapes))
+    live = [m for m in matches if not str(m[0].get("status_imovel", "")).upper().startswith("CA")]
+    if not live:
+        return None, len(matches)
+    return max(live, key=lambda m: float(m[0].get("area") or 0)), len(live)
+
+
+def bounds(shapes):
+    a = np.concatenate([np.asarray(r, float) for rings in shapes for r in rings])
+    return [float(v) for v in (*a.min(axis=0), *a.max(axis=0))]
+
+
+def unit_id(holder, year, when, version):
+    """Mesmo identificador de auditoria de corpus.units_of."""
+    return hashlib.sha256(repr((holder, version, year, when)).encode()).hexdigest()
+
+
+def signal(rule, year, parcels):
+    """Valor observado nos imóveis citados pela auditoria; None se nenhum pode ser medido."""
+    total, measured = 0.0, False
+    for p in parcels:
+        series = p[rule["evidence"]]
+        if series is None:
+            continue
+        measured = True
+        first = rule.get("since", year - rule.get("back", 0))
+        total += sum(v for y, v in series.items() if first <= y <= year)
+    return round(total, 1) if measured else None
+
+
+def confront(audits, verdicts, sites_of, parcels):
+    """Uma linha por auditoria e critério testável.
+
+    audits: unit -> ano; verdicts: (unit, critério) -> (C/NC/SE, fontes, motivo, trecho);
+    sites_of: unit -> ids dos locais citados; parcels: id do local -> imóvel.
+    """
+    out = []
+    for (unit, criterion), (status, sources, reason, passage) in sorted(verdicts.items()):
+        rule = RULES.get(criterion)
+        if rule is None or status not in ("C", "NC", "SE") or unit not in sites_of:
+            continue
+        year = audits[unit]
+        found = {parcels[s]["code"]: parcels[s] for s in sites_of[unit] if s in parcels}
+        value = signal(rule, year, found.values()) if found else None
+        out.append(
+            dict(
+                criterion=criterion,
+                year=year,
+                status=status,
+                evidence="sem_imovel" if value is None else "sinal" if value >= rule["min"] else "sem_sinal",
+                value="" if value is None else value,
+                sites=sorted(sites_of[unit]),
+                properties=sorted(found),
+                sources=sources,
+                reason=reason,
+                passage=passage,
+            )
+        )
+    return out
+
+
+def _rows(path):
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def corpus_verdicts(edition):
+    stamp = (edition / "corpus/LATEST").read_text(encoding="utf-8").strip()
+    folder = edition / "corpus" / stamp
+    audits = {
+        r["unit"]: int(r["year"])
+        for r in _rows(folder / "audits.csv")
+        if r["year"].isdigit() and r["tier"] == "comparável" and not r["duplicate_of"]
+    }
+    require(audits, "acervo sem auditorias comparáveis")
+    verdicts = {
+        (r["unit"], r["criterion"]): (r["status"], r["sources"], r["reason"], r["passage"])
+        for r in _rows(folder / "matrix.csv")
+        if r["criterion"] in RULES and r["unit"] in audits
+    }
+    return audits, verdicts
