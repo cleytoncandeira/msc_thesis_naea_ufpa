@@ -169,3 +169,13 @@ A tabela 5457 do SIDRA, produto 40124, fornece toneladas, área plantada e colhi
 A série histórica compara toda a produção dos municípios com pelo menos um ponto de qualquer ano com o total do território escolhido. strict exige um ponto explícito sem conflito de UF. same_year exige ocorrência ligada a um bloco daquele ano, inclusive inferida. Somente quantidades positivas contam como municípios produtores. Cada município contribui uma única vez. Nenhum indicador estima produção certificada ou impacto causal.
 
 Os focos são coordenadas internas à malha. A classe DESMATAMENTO usa um ponto interno por feição PRODES e o ano do produto, sem somar hectares ou dividir polígonos na fronteira. Exclusões por falta de município único ficam em controle.csv. A contagem é sensível à fragmentação e à metodologia de cada bioma. Use a guia de limites para áreas. Nenhum ponto municipal é imputado a uma fazenda. A etapa acrescenta municipios.csv, resumo.csv e controle.csv sem modificar as tabelas de auditoria.
+
+## Fechamento reproduzível
+
+Na raiz da edição privada com dependências instaladas, execute `python pipeline.py --finalize`. A edição em closing/LATEST contém manifesto, resultados em JSON e tabelas de rastreio, cadastros, vínculos anuais, cenários e testes. O painel integrado mostra a guia Resultados da rodada. Preserve os originais e as entradas da edição para reprodução.
+
+O rastreio procura texto normalizado na página citada e nas duas seguintes. Fragmentos ordenados requerem conferência. Localizar texto não adjudica o sentido. A etapa mantém os escores e separa ausência de evidência de não conformidade.
+
+O cruzamento anual exige coordenada explícita sem conflito de UF, auditoria única no bloco e ano e cadastro candidato único ativo já criado antes do ano. A geometria atual pode divergir da histórica. Um vínculo espacial não comprova perímetro certificado.
+
+A análise exploratória compara a frequência de sinal PRODES entre cadastros com e sem fogo no período, dentro da UF e de faixas de área ancoradas em 100 ha, com razão 2 ou raiz de 2. Só entram estratos com os dois grupos, ponderados por n1 × n0 / n. Variam também a seleção dos pontos e a exclusão da borda de 30 m para o desfecho. As oito comparações usam teste bilateral de permutação condicional às margens dos estratos e ajuste de Holm. Os intervalos percentis de 95% usam 4.999 reamostragens por município e são individuais. Os testes não corrigem seleção dos relatórios ou dependência espacial residual. Não permitem atribuir causalidade.

@@ -95,12 +95,14 @@ if(D.national)sections.splice(1,0,['Brasil · Acervo',{brasil:'Mapa nacional',br
 if(D.landscape)sections[1][1].limites='CAR, PRODES e água';
 if(D.brazil)sections[1][1].soja='Soja nas 27 UFs';
 if(D.agents)sections[0][1].equipe='Agentes e decisões';
+if(D.closing)sections[0][1].fecho='Resultados da rodada';
 const all=Object.assign({},...sections.map(x=>x[1])),panels={inicio:home,criterios:conformity,empresas:company,tempo:timeTab,lacunas:transparency,nc,perfis:multi,inferencia:inference,metodo:method};
 let idx=0,current='',activeUrl=null;
 if(D.national)Object.assign(panels,{brasil,brserie,brdocs});
 if(D.landscape)panels.limites=limites;
 if(D.brazil)panels.soja=soja;
 if(D.agents)panels.equipe=teamPanel;
+if(D.closing)panels.fecho=closePanel;
 if(D.longitudinal)Object.assign(panels,{fundos,mudancas,hidro});
 if(D.orbit)Object.assign(panels,{cadastro,orbital,cicatrizes});
 if(D.geo)Object.assign(panels,{mapa,municipios,entorno});
@@ -121,7 +123,7 @@ if(!Object.hasOwn(all,k))k='inicio';current=k;serial++;if(activeUrl){URL.revokeO
 document.body.classList.remove('show');document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('active',b.dataset.go===k);b.setAttribute('aria-pressed',String(b.dataset.go===k))});if(location.hash!=='#'+k)location.hash=k;
 if(panels[k])panels[k]();else archive(k,serial);
 if(D.longitudinal&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>2017–2025 · Mato Grosso</b>　'+link('fundos','Cruzar cadastros')+link('mudancas','Ver perímetros')+link('hidro','Água e chuva')+'</div>');else if(D.orbit&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Perímetros rurais</b>　'+link('cadastro','Ver cadastros')+link('orbital','Ver imagens Sentinel-2')+'</div>');else if(D.geo&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Mato Grosso</b>　Sorriso e Nova Mutum · '+D.geo.points.length+' pontos candidatos　'+link('mapa','Explorar território')+'</div>');
-if(D.national&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Brasil · Acervo</b>　'+(D.brazil?link('soja','Soja nas 27 UFs'):'')+link('brasil','Mapa nacional')+link('brdocs','Cobertura dos PDFs')+(D.landscape?link('limites','CAR, PRODES e água'):'')+'</div>');
+if(D.national&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Brasil · Acervo</b>　'+(D.closing?link('fecho','Resultados da rodada'):'')+(D.brazil?link('soja','Soja nas 27 UFs'):'')+link('brasil','Mapa nacional')+link('brdocs','Cobertura dos PDFs')+(D.landscape?link('limites','CAR, PRODES e água'):'')+'</div>');
 window.scrollTo(0,0)}
 function download(){
 let keys=Object.keys(output[0]||{}),cell=x=>{let s=String(x??'');return '"'+(typeof x==='string'&&/^\s*[=+\-@]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'};

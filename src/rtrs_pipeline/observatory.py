@@ -449,6 +449,12 @@ def build(root):
         team = current(root)
         if team:
             data["agents"] = team
+    if (root / "closing/LATEST").is_file():
+        from .closing import active
+
+        final = active(root, edition)
+        if final:
+            data["closing"] = final
     page = root / "Observatorio_Integrado_RTRS.html"
     before, after = (
         Path(__file__)

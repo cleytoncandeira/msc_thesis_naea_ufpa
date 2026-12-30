@@ -275,3 +275,11 @@ def consolidate(root):
 
     observatory(root)
     return build(root)
+
+
+def finalize(root, originals):
+    from .closing import build
+
+    edition = build(root, originals)
+    consolidate(root)
+    return edition

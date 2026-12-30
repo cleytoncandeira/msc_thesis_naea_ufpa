@@ -32,6 +32,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     src = parser.add_mutually_exclusive_group()
     src.add_argument(
+        "--finalize",
+        action="store_true",
+        help="Rever citações, cruzar CAR e auditorias e fechar a análise",
+    )
+    src.add_argument(
         "--consolidate",
         action="store_true",
         help="Recriar painel, agentes e banco consolidado sem baixar fontes brutas",
@@ -177,6 +182,18 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
+    if args.finalize:
+        from rtrs_pipeline.runner import finalize
+
+        root = dest / (dest / "LATEST").read_text().strip()
+        print(
+            finalize(
+                root, args.verify_pdfs or ROOT / "data/external_data/audit_reports"
+            )
+        )
+        if not args.no_browser:
+            webbrowser.open((root / "Observatorio_Integrado_RTRS.html").as_uri())
+        return
     if args.consolidate:
         from rtrs_pipeline.runner import consolidate
 
