@@ -110,6 +110,16 @@ def main():
         help="Revisar menções de fazendas via Ollama local",
     )
     src.add_argument(
+        "--panel",
+        action="store_true",
+        help="Recalcular camadas geográficas e gerar o painel autônomo",
+    )
+    src.add_argument(
+        "--figures",
+        action="store_true",
+        help="Gerar figuras científicas do último painel (requer matplotlib)",
+    )
+    src.add_argument(
         "--results",
         action="store_true",
         help="Consolidar e conferir os resultados da síntese, sem reler PDFs",
@@ -208,6 +218,20 @@ def main():
         from rtrs_pipeline import findings
 
         print(findings.build(latest_edition(dest)) / "RESULTADOS.md")
+        return
+    if args.panel:
+        from rtrs_pipeline import findings, panel
+
+        edition = latest_edition(dest)
+        findings.build(edition)
+        page = panel.build(dest, edition) / "Observatorio.html"
+        print(page)
+        show(page, args.no_browser)
+        return
+    if args.figures:
+        from rtrs_pipeline import figures
+
+        print(figures.build(latest_edition(dest)))
         return
     if args.finalize:
         from rtrs_pipeline.runner import finalize

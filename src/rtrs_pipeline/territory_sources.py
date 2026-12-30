@@ -10,10 +10,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from xml.etree import ElementTree as ET
 
-import requests
-from shapely.geometry import shape
-
-from .synthesis import digest, require
+from .integrity import digest, require
 
 PLACES = {"5107925": "Sorriso", "5106224": "Nova Mutum"}
 BOX = (-57.3, -14.9, -54.5, -11.1)
@@ -43,6 +40,8 @@ URLS = {
 
 
 def snapshot(cache):
+    import requests
+
     cache.mkdir(parents=True, exist_ok=True)
     records = {}
     for i, (name, url) in enumerate(URLS.items(), 1):
@@ -81,6 +80,8 @@ def check_layer(doc):
 
 
 def boundaries(cache):
+    from shapely.geometry import shape
+
     out = {}
     for k in PLACES:
         (x,) = json.loads((cache / (k + ".json")).read_bytes())["features"]

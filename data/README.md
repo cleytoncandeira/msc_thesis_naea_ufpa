@@ -14,3 +14,7 @@
 `python pipeline.py --catalog-data` registra as fontes. `--verify-data` interrompe se algum arquivo mudou, sumiu ou apareceu. Atualize o catálogo somente quando a mudança das fontes for intencional e revise a diferença no Git.
 
 `outputs/Observatorio_RTRS.html` é, nesta máquina, a única cópia conhecida dos resultados orbitais e longitudinais do piloto. Guarde-o até regenerar essas etapas.
+
+## Camadas do painel
+
+`geodata.py` lê as fontes de `territory_sources` (hashes conferidos contra o manifesto territorial) e recalcula as variáveis com numpy. `geo_checks.csv` registra cada comparação com a edição anterior.

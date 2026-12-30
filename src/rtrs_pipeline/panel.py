@@ -1,0 +1,116 @@
+"""Painel autônomo: resultados documentais consolidados e camadas geográficas."""
+
+import csv
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+from . import geodata
+from .integrity import digest, latest, require
+
+TEMPLATE = Path(__file__).with_name("panel.html")
+SEED, DRAWS = 42, 4000
+TOP_GROUPS = 10
+
+
+def table(path):
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def interval(c, nc):
+    """IC 95% do saldo observado por reamostragem de auditorias."""
+    c, nc = np.asarray(c, float), np.asarray(nc, float)
+    if len(c) < 2:
+        return None
+    pick = np.random.default_rng(SEED).integers(0, len(c), (DRAWS, len(c)))
+    total = (c + nc)[pick].sum(1)
+    score = 100 * (c - nc)[pick].sum(1)[total > 0] / total[total > 0]
+    return [round(float(v), 2) for v in np.percentile(score, [2.5, 97.5])]
+
+
+def documentary(edition):
+    folder, manifest = latest(edition / "results")
+    for name, expected in manifest["files"].items():
+        require(digest(folder / name) == expected, "resultado alterado · " + name)
+    summary = json.loads((folder / "summary.json").read_bytes())
+    unique = [a for a in table(folder / "audits.csv") if not a["duplicate_of"]]
+    years = table(folder / "by_year.csv")
+    for y in years:
+        sub = [a for a in unique if (a["year"], a["version"]) == (y["year"], y["version"])]
+        y["ci"] = interval([a["C"] for a in sub], [a["NC"] for a in sub])
+    summary["ci"] = interval([a["C"] for a in unique], [a["NC"] for a in unique])
+    return {
+        "summary": summary,
+        "years": years,
+        "criteria": table(folder / "criteria.csv"),
+        # Só os maiores grupos: a cauda contém nomes de produtores individuais.
+        "groups": table(folder / "groups.csv")[:TOP_GROUPS],
+        "sensitivity": table(folder / "sensitivity.csv"),
+        "checks": table(folder / "checks.csv"),
+        "edition": folder.name,
+    }
+
+
+def geo_summary(checks):
+    out = {}
+    for c in checks:
+        v = out.setdefault(c["variable"], dict(variable=c["variable"], n=0, max_pct=0.0, max_abs=0.0))
+        v["n"] += 1
+        v["max_pct"] = max(v["max_pct"], c["difference_pct"])
+        v["max_abs"] = round(max(v["max_abs"], abs(c["recomputed"] - c["previous"])), 2)
+    for v in out.values():
+        # PRODES muda de método (varredura x interseção vetorial); o resto é exato.
+        limit = 2.0 if v["variable"] == "prodes_ha" else 0.01
+        v["status"] = "ok" if v["max_abs"] <= limit else "falha"
+    return list(out.values())
+
+
+def write_csv(path, rows):
+    with path.open("w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def build(dest, edition):
+    geo, geo_checks = geodata.build(dest, edition)
+    checks = geo_summary(geo_checks)
+    require(all(c["status"] == "ok" for c in checks), "camadas geográficas divergentes")
+    # A página não precisa dos identificadores internos de auditoria nem da chave do ponto.
+    cross = [
+        {k: v for k, v in r.items() if k in ("point", "year", "C", "NC", "SE", "NA")}
+        for r in geo.pop("crosswalk")
+    ]
+    ids = {p.pop("key"): p["id"] for p in geo["points"]}
+    geo["crosswalk"] = [dict(r, point=ids[r["point"]]) for r in cross]
+    geo["rings"] = [dict(r, point=ids[r["point"]]) for r in geo["rings"]]
+
+    data = {"doc": documentary(edition), "geo": geo, "geo_checks": checks}
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    template = TEMPLATE.read_text(encoding="utf-8")
+    require(template.count("__DATA__") == 1, "molde do painel")
+    html = template.replace("__DATA__", payload)
+
+    base = edition / "panel"
+    base.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=base) as temp:
+        temp = Path(temp)
+        (temp / "Observatorio.html").write_text(html, encoding="utf-8")
+        (temp / "data.json").write_text(payload, encoding="utf-8")
+        write_csv(temp / "geo_checks.csv", geo_checks)
+        manifest = {
+            "documentary": data["doc"]["edition"],
+            "territory": geo["territory_edition"],
+            "files": {p.name: digest(p) for p in sorted(temp.iterdir())},
+        }
+        (temp / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+        stamp = digest(temp / "manifest.json")[:16]
+        out = base / stamp
+        out.mkdir(exist_ok=True)
+        for p in temp.iterdir():
+            p.replace(out / p.name)
+    (base / "LATEST").write_text(stamp, encoding="utf-8")
+    return out

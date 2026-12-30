@@ -35,6 +35,16 @@ Para PDFs digitalizados, disponibilize o Tesseract com por, eng e spa. Confira o
 
 `--results` lê a síntese publicada, confere os hashes e grava `results/<hash>/` na edição: `RESULTADOS.md`, `audits.csv`, `by_year.csv`, `criteria.csv`, `groups.csv`, `sensitivity.csv`, `checks.csv`, `se_review.csv` e `summary.json`. Não relê PDFs nem muda classificações. O indicador principal é o saldo observado entre C e NC, com a cobertura ao lado. SE fica fora do saldo. Auditorias com textos idênticos no mesmo ano e versão são contadas uma vez. Os painéis HTML anteriores ainda usam a convenção SE = −1. Camadas de dados em [data/README.md](data/README.md), agentes e regras de manutenção em [AGENTS.md](AGENTS.md).
 
+## Painel e figuras
+
+```powershell
+.venv\Scripts\python.exe pipeline.py --panel
+.venv\Scripts\python.exe -m pip install -r requirements-figures.txt
+.venv\Scripts\python.exe pipeline.py --figures
+```
+
+`--panel` recalcula soja, cobertura, focos e PRODES das fontes em `outputs/observatorio/territory_sources`, confere com a edição territorial anterior e grava um HTML autônomo (mapas interativos) em `panel/` na edição atual. `--figures` gera PNG, PDF e legendas em `figures/`. O painel cita grupos e coordenadas: não o publique.
+
 ## Estrutura
 
 - `pipeline.py` lê os argumentos e chama `runner.build`. Use `--no-browser` para processamento em lote e `--output` para outro destino.

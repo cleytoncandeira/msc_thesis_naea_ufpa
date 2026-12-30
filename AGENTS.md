@@ -35,6 +35,7 @@ Definidos em `.claude/agents/`. Use o menor grupo que resolve o problema. São p
 | Classe C/NC/SE/NA, falso SE, registro de NC, identidade | `classificacao` | regras e tabelas de referência |
 | Escore, denominador, duplicação, inferência | `estatistica` | `findings.py`, `analytics.py`, `closing.py` |
 | CAR, SIGEF, PRODES, focos, imagens | `territorial` | módulos territoriais |
+| Painel, mapas, figuras | `engenharia` | `panel.py`, `panel.html`, `figures.py`, `geodata.py` |
 | Arquitetura, pipeline, dependências, testes | `engenharia` | qualquer código |
 | Conferência independente antes de entregar | `validacao` | nada, só relata |
 

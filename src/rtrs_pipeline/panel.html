@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Observatório RTRS</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fcfcfb;--ink:#15211e;--ink2:#54605c;--grid:#e3e2dc;--land:#eeede7;--brand:#0e4f45;
+--c:#2a78d6;--nc:#e34948;--se:#c6c4bb;--na:#e9e8e2;--s1:#2a78d6;--s2:#1baf7a;--fire:#4a3aa7}
+@media(prefers-color-scheme:dark){:root{--bg:#121513;--card:#1a1a19;--ink:#f1f2ee;--ink2:#a9b0ac;--grid:#31332f;--land:#242623;--brand:#0b3b34;
+--c:#3987e5;--nc:#e66767;--se:#55554f;--na:#31332f;--s1:#3987e5;--s2:#199e70;--fire:#9085e9}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--brand);color:#fff;padding:22px 28px 0}header h1{margin:0;font-size:24px;letter-spacing:-.01em}
+header p{margin:2px 0 14px;opacity:.82}nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;border-radius:8px 8px 0 0;color:#fff;padding:9px 16px;font:inherit;cursor:pointer;opacity:.8}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1;font-weight:600}
+main{max-width:1280px;margin:0 auto;padding:22px 24px 60px}section[hidden]{display:none}
+.grid{display:grid;gap:16px;margin-bottom:16px}.k4{grid-template-columns:repeat(4,1fr)}.k2{grid-template-columns:1fr 1fr}.map{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media(max-width:900px){.k4{grid-template-columns:1fr 1fr}.k2,.map{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--grid);border-radius:12px;padding:18px;min-width:0}
+.card h2{margin:0 0 2px;font-size:16px}.sub{color:var(--ink2);margin:0 0 12px;font-size:13px}
+.kpi b{display:block;font-size:34px;line-height:1.15;font-weight:650}.kpi span{color:var(--ink2);font-size:13px}
+svg{display:block;width:100%;height:auto}text{fill:var(--ink2);font-size:12px}text.v{fill:var(--ink)}
+.axis{stroke:var(--grid);stroke-width:1}
+.bar{display:flex;gap:2px;height:30px;border-radius:4px;overflow:hidden}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0;color:var(--ink2);font-size:13px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tools{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:10px}
+.tools label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+button.b,select{font:inherit;border:1px solid var(--grid);background:var(--card);color:var(--ink);border-radius:7px;padding:5px 11px;cursor:pointer}
+input[type=range]{accent-color:var(--s1);width:210px}
+#map{background:var(--bg);border-radius:8px;cursor:grab;touch-action:none}
+#map text{font-size:var(--fs,14px);paint-order:stroke;stroke:var(--card);stroke-width:3px;vector-effect:non-scaling-stroke;pointer-events:none}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--grid);padding:5px 8px;text-align:right}th:first-child,td:first-child{text-align:left}
+.txt th,.txt td{text-align:left}th{color:var(--ink2);font-weight:500}.scroll{overflow:auto}
+#tip{position:fixed;pointer-events:none;background:#111c19;color:#fff;border-radius:7px;padding:7px 10px;font-size:12px;display:none;max-width:280px;z-index:9;white-space:pre-line}
+.warn{border-left:4px solid var(--nc)}
+</style>
+</head>
+<body>
+<header>
+<h1>Observatório RTRS</h1>
+<p>Auditorias de certificação de soja responsável: o que os relatórios registram e o território do piloto (Sorriso e Nova Mutum, MT).</p>
+<nav id="nav"></nav>
+</header>
+<main id="main"></main>
+<div id="tip"></div>
+<script>
+const D=__DATA__;
+const $=(s,e=document)=>e.querySelector(s), doc=D.doc, G=D.geo;
+const num=(v,d=0)=>v==null?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const card=(title,sub,body,cls='')=>`<div class="card ${cls}"><h2>${title}</h2><p class="sub">${sub}</p>${body}</div>`;
+const legend=items=>'<div class="legend">'+items.map(([c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')+'</div>';
+const states=[['var(--c)','Conforme (C)'],['var(--nc)','Não conforme (NC)'],['var(--se)','Sem evidência (SE)'],['var(--na)','Não se aplica']];
+const stack=r=>{const k=['C','NC','SE','NA'],t=k.reduce((a,x)=>a+ +r[x],0);return '<div class="bar">'+k.map((x,i)=>+r[x]?`<div style="flex:${r[x]};background:${states[i][0]}" data-tip="${states[i][1]}: ${num(r[x])} (${num(100*r[x]/t,1)}%)"></div>`:'').join('')+'</div>'};
+const table=(head,rows)=>'<div class="scroll"><table><tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')+'</table></div>';
+
+/* Síntese */
+function dots(){
+  const rows=doc.sensitivity.filter(r=>r.scenario==='sem repetidas'),x=v=>40+(v+100)*3.1;
+  return '<svg viewBox="0 0 680 160" role="img" aria-label="Saldo conforme a regra para SE">'+[-100,-50,0,50,100].map(v=>`<line class="axis" x1="${x(v)}" x2="${x(v)}" y1="8" y2="132"/><text x="${x(v)}" y="150" text-anchor="middle">${v}</text>`).join('')+
+  rows.map((r,i)=>{const y=28+i*42,v=+r.score;return `<text x="${x(-100)}" y="${y-9}">${esc(r.rule)}</text><line x1="${x(0)}" x2="${x(v)}" y1="${y+5}" y2="${y+5}" stroke="var(--s1)" stroke-width="2"/><circle cx="${x(v)}" cy="${y+5}" r="6" fill="var(--s1)"/><text class="v" x="${x(v)+(v<0?-10:10)}" y="${y+9}" text-anchor="${v<0?'end':'start'}">${num(v,2)}</text>`}).join('')+'</svg>';
+}
+function overview(){
+  const s=doc.summary;
+  return '<div class="grid k4">'+[[num(s.observed_balance,2),`saldo C − NC (−100 a 100)<br>IC 95%: ${num(s.ci[0],1)} a ${num(s.ci[1],1)}`],[num(s.coverage_pct,1)+'%','cobertura: posições com C ou NC'],[s.audits_unique,`auditorias sem repetição (de ${s.audits})`],[num(s.events_distinct_unique_audits),'registros distintos de não conformidade']].map(([v,l])=>`<div class="card kpi"><b>${v}</b><span>${l}</span></div>`).join('')+'</div>'+
+  card('O que os relatórios permitem afirmar',`${num(Object.values(s.states).reduce((a,b)=>a+b))} posições = auditorias únicas × 28 critérios`,stack(s.states)+legend(states))+
+  '<div class="grid k2" style="margin-top:16px">'+card('A regra para "sem evidência" muda o sinal','Saldo do mesmo conjunto sob três convenções',dots())+
+  card('Como ler',"Limites que acompanham qualquer número deste painel",`<ul><li>Acurácia da classificação <b>não medida</b>: ${s.blind_labelled} de ${s.blind} posições cegas rotuladas.</li><li>SE é falta de evidência no relatório, não infração.</li><li>Os intervalos refletem variação entre auditorias, não erro de classificação.</li><li>Versões 3.1 e 4.0 da norma não são diretamente comparáveis.</li></ul>`,'warn')+'</div>';
+}
+
+/* Critérios */
+const principles=['1 · Legalidade e boas práticas','2 · Condições de trabalho','3 · Relações com comunidades','4 · Responsabilidade ambiental','5 · Boas práticas agrícolas'];
+let order='norma';
+function criteria(){
+  const code=c=>c.split('.').map(Number);
+  const rows=[...doc.criteria].sort((a,b)=>order==='norma'?code(a.criterion)[0]-code(b.criterion)[0]||code(a.criterion)[1]-code(b.criterion)[1]:order==='nc'?b.audits_with_register-a.audits_with_register:b.coverage_pct-a.coverage_pct);
+  let last='';
+  const body=rows.map(r=>{const p=r.criterion[0];let h='';if(order==='norma'&&p!==last){last=p;h=`<tr><th colspan="4">${principles[p-1]}</th></tr>`}
+    return h+`<tr><td style="width:56px">${r.criterion}</td><td style="width:62%">${stack(r)}</td><td>${num(r.coverage_pct,1)}%</td><td>${r.audits_with_register}</td></tr>`}).join('');
+  return card('Resultado por critério',`Cada barra soma ${doc.summary.audits_unique} auditorias`,`<div class="tools">Ordenar por <select id="order"><option value="norma">ordem da norma</option><option value="nc">auditorias com registro de NC</option><option value="cov">cobertura</option></select></div>${legend(states)}<div class="scroll"><table><tr><th>Critério</th><th style="text-align:left">Composição</th><th>Cobertura</th><th>Com registro de NC</th></tr>${body}</table></div>`);
+}
+
+/* Tempo e grupos */
+function series(key,lo,hi,fmt,ci){
+  const Y=doc.years,x=i=>60+i*76,y=v=>190-(v-lo)/(hi-lo)*170;
+  const ticks=[0,1,2,3,4].map(i=>lo+i*(hi-lo)/4);
+  return '<svg viewBox="0 0 660 225" role="img">'+ticks.map(t=>`<line class="axis" x1="34" x2="640" y1="${y(t)}" y2="${y(t)}"/><text x="28" y="${y(t)+4}" text-anchor="end">${num(t)}</text>`).join('')+
+  `<line x1="${x(5.5)}" x2="${x(5.5)}" y1="10" y2="195" stroke="var(--ink2)" stroke-dasharray="4 4"/><text x="${x(5.5)-6}" y="16" text-anchor="end">norma 3.1</text><text x="${x(5.5)+6}" y="16">4.0</text>`+
+  Y.map((r,i)=>{const v=+r[key],whisk=ci&&r.ci?`<line x1="${x(i)}" x2="${x(i)}" y1="${y(Math.max(lo,r.ci[0]))}" y2="${y(Math.min(hi,r.ci[1]))}" stroke="var(--s1)" stroke-width="2" opacity=".45"/>`:'';
+    return whisk+`<circle cx="${x(i)}" cy="${y(v)}" r="6" fill="var(--s1)" stroke="var(--card)" stroke-width="2" data-tip="${r.year} · norma ${r.version}\n${r.audits} auditorias\n${fmt(v)}${ci&&r.ci?`\nIC 95%: ${num(r.ci[0],1)} a ${num(r.ci[1],1)}`:''}"/><text x="${x(i)}" y="212" text-anchor="middle">${r.year}</text>`}).join('')+'</svg>';
+}
+function time(){
+  const max=Math.max(...doc.groups.map(g=>g.distinct_events));
+  return '<div class="grid k2">'+card('Saldo observado por ano','Ponto e IC 95% (reamostragem de auditorias). Não ler como tendência.',series('observed_balance',-100,100,v=>'saldo '+num(v,1),true))+
+  card('Cobertura por ano','Parcela das posições com C ou NC (%)',series('coverage_pct',0,60,v=>num(v,1)+'% de cobertura'))+'</div>'+
+  card('Grupos com mais registros de não conformidade','Dez maiores, por marca (pode reunir empresa e grupos de produtores). Mais registros não indica pior desempenho: depende do número de auditorias e da cobertura.',
+  table(['Grupo','Auditorias','Registros','','Cobertura'],doc.groups.map(g=>[esc(g.group),g.audits,num(g.distinct_events),`<div style="width:260px;height:12px"><div style="height:12px;border-radius:0 4px 4px 0;background:var(--s1);width:${100*g.distinct_events/max}%"></div></div>`,num(g.coverage_pct,1)+'%'])));
+}
+
+/* Mapas */
+const YEARS=[2017,2018,2019,2020,2021,2022,2023,2024,2025];
+const M={year:2024,cum:true,prodes:true,fires:true,rings:true,points:true,sel:0,view:null,timer:null};
+const [x0,y0,x1,y1]=G.extent, K=Math.cos((y0+y1)/2*Math.PI/180), W=1000, S=W/((x1-x0)*K), H=(y1-y0)*S;
+const px=(lon,lat)=>[(lon-x0)*K*S,(y1-lat)*S];
+const path=r=>'M'+r.map(p=>px(...p).map(v=>v.toFixed(1)).join(' ')).join('L')+'Z';
+const RAMP=['#f2bc62','#eda447','#e68c2f','#dc741d','#cd5d18','#b84b14','#9f3c12','#852f10','#6a250d'];
+const KM=S/110.57;
+function pilot(){
+  const i=YEARS.indexOf(M.year);
+  let s=Object.entries(G.boundaries).map(([k,b])=>b.map(r=>`<path d="${path(r)}" fill="var(--land)" stroke="var(--ink2)" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`).join('')).join('');
+  if(M.fires)s+=`<path d="${G.fires[M.year].map(p=>{const [a,b]=px(...p);return `M${a.toFixed(1)} ${b.toFixed(1)}h.01`}).join('')}" stroke="var(--fire)" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".45" fill="none"/>`;
+  if(M.prodes)YEARS.forEach((y,j)=>{if(y===M.year||(M.cum&&j<i))s+=`<path d="${(G.prodes[y]||[]).map(path).join('')}" fill="${RAMP[j]}" stroke="${RAMP[j]}" stroke-width="1.6" vector-effect="non-scaling-stroke"><title>Incremento PRODES ${y}</title></path>`});
+  const sel=G.points[M.sel];
+  if(M.rings){const [a,b]=px(sel.lon,sel.lat);s+=[1,5,10,25,50].map(r=>`<circle cx="${a}" cy="${b}" r="${r*KM}" fill="none" stroke="var(--ink)" stroke-dasharray="5 4" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".6"/>${r>=10?`<text x="${a}" y="${b-r*KM-3}" text-anchor="middle">${r} km</text>`:''}`).join('')}
+  if(M.points)s+=G.points.map((p,n)=>{const [a,b]=px(p.lon,p.lat);return `<circle data-point="${n}" cx="${a}" cy="${b}" r="${n===M.sel?9:6}" fill="${n===M.sel?'var(--ink)':'var(--c)'}" stroke="var(--card)" stroke-width="2" vector-effect="non-scaling-stroke" style="cursor:pointer" data-tip="${p.id} · ${G.places[p.code]}\ncoordenada candidata citada em relatório"/>`}).join('');
+  s+=Object.entries(G.places).map(([k,n])=>{const r=G.boundaries[k][0],c=r.reduce((a,p)=>[a[0]+p[0]/r.length,a[1]+p[1]/r.length],[0,0]),[a,b]=px(...c);return `<text class="v" x="${a}" y="${b}" text-anchor="middle" style="font-weight:700">${n}</text>`}).join('');
+  s+=`<g transform="translate(20 ${H-22})"><path d="M0 -5V0H${50*KM}V-5" stroke="var(--ink)" fill="none"/><text x="${25*KM}" y="-8" text-anchor="middle">50 km</text></g><g transform="translate(${W-30} 36)"><path d="M0 -18L7 6L0 1L-7 6Z" fill="var(--ink)"/><text class="v" y="20" text-anchor="middle">N</text></g>`;
+  return s;
+}
+const heat=['#fbe3b0','#f4b34f','#e2771f','#b04714','#6a250d'],cuts=[50,200,600,1500];
+function brazil(){
+  const c=G.brazil.cell,X=l=>(l+74)*11,Y=l=>(6-l)*11;
+  return '<svg viewBox="0 0 440 440" role="img" aria-label="Densidade de focos no Brasil">'+G.brazil.cells[M.year].map(([lon,lat,n])=>`<rect x="${X(lon)}" y="${Y(lat+c)}" width="${c*11}" height="${c*11}" fill="${heat[cuts.filter(t=>n>t).length]}" data-tip="${num(n)} focos em ${M.year}\ncélula de 0,5° em ${num(-lat,1)}°S ${num(-lon,1)}°O"/>`).join('')+
+  Object.entries(G.brazil.states).map(([k,[lon,lat]])=>`<text class="v" x="${X(lon)}" y="${Y(lat)}" text-anchor="middle" style="font-size:10px;paint-order:stroke;pointer-events:none" stroke="var(--card)" stroke-width="2.5">${k}</text>`).join('')+
+  `<circle cx="${X(-55.9)}" cy="${Y(-13.1)}" r="12" fill="none" stroke="var(--ink)" stroke-width="2"/></svg>`+legend(heat.map((h,i)=>[h,i===0?'1–50':i===4?'mais de 1.500':`${num(cuts[i-1]+1)}–${num(cuts[i])}`]));
+}
+function detail(){
+  const p=G.points[M.sel],rows=G.rings.filter(r=>r.point===p.id&&r.year===M.year),audits=G.crosswalk.filter(r=>r.point===p.id).sort((a,b)=>a.year-b.year);
+  return card(`${p.id} · ${G.places[p.code]}`,`Entorno em ${M.year}`,table(['Anel (km)','Focos','PRODES (ha)'],rows.map(r=>[`${r.inner}–${r.outer}`,num(r.fires),num(r.prodes_ha,1)]))+
+  '<h2 style="margin-top:16px">Auditorias que citam o ponto</h2>'+table(['Ano','C','NC','SE'],audits.map(r=>[r.year,r.C,r.NC,r.SE]))+'<p class="sub">A coordenada é citada no relatório; não delimita a fazenda. A proximidade não atribui focos nem desmatamento ao produtor.</p>');
+}
+function maps(){
+  return `<div class="grid map"><div class="card"><h2>Território do piloto · ${M.year}</h2><p class="sub">Incremento de desmatamento (PRODES), focos do satélite de referência (INPE), malha municipal IBGE 2022. Polígonos menores que ~300 m não são desenhados (as áreas das tabelas incluem todos). Role para aproximar, arraste para mover, clique num ponto.</p>
+  <div class="tools"><button class="b" id="play">${M.timer?'❚❚ pausar':'▶ animar'}</button><input type="range" id="year" min="2017" max="2025" value="${M.year}" aria-label="Ano"><b>${M.year}</b><button class="b" id="reset">ver tudo</button>
+  ${[['prodes','PRODES'],['cum','acumulado desde 2017'],['fires','focos'],['points','pontos'],['rings','anéis']].map(([k,l])=>`<label><input type="checkbox" data-layer="${k}" ${M[k]?'checked':''}>${l}</label>`).join('')}</div>
+  <svg id="map" viewBox="${M.view||`0 0 ${W} ${H}`}" role="img" aria-label="Mapa de Sorriso e Nova Mutum">${pilot()}</svg>
+  ${legend(YEARS.map((y,i)=>[RAMP[i],y]).concat([['var(--fire)','foco'],['var(--c)','ponto citado']]))}</div><div>${detail()}</div></div>`+
+  card(`Focos de calor no Brasil · ${M.year}`,`${num(G.brazil.totals[M.year])} detecções. Contexto nacional; o círculo marca o piloto. Siglas em posição aproximada (mediana dos focos do estado em 2024).`,'<div style="max-width:620px;margin:auto">'+brazil()+'</div>');
+}
+function wireMap(){
+  const svg=$('#map');if(!svg)return;
+  const fit=()=>{const [,,w]=svg.getAttribute('viewBox').split(' ').map(Number);svg.style.setProperty('--fs',13*w/svg.getBoundingClientRect().width+'px')};
+  fit();
+  const box=()=>svg.getAttribute('viewBox').split(' ').map(Number), set=v=>{M.view=v.join(' ');svg.setAttribute('viewBox',M.view);fit()};
+  svg.addEventListener('wheel',e=>{e.preventDefault();const [a,b,w,h]=box(),r=svg.getBoundingClientRect(),f=e.deltaY>0?1.2:1/1.2;
+    const scale=Math.max(w/r.width,h/r.height),cx=a+w/2+(e.clientX-r.left-r.width/2)*scale,cy=b+h/2+(e.clientY-r.top-r.height/2)*scale;
+    const nw=Math.min(W,Math.max(40,w*f)),g=nw/w;set([cx-(cx-a)*g,cy-(cy-b)*g,nw,h*g])},{passive:false});
+  let drag=null;
+  svg.addEventListener('pointerdown',e=>{if(e.target.dataset.point===undefined){drag=[e.clientX,e.clientY];svg.setPointerCapture(e.pointerId)}});
+  svg.addEventListener('pointermove',e=>{if(!drag)return;const [a,b,w,h]=box(),r=svg.getBoundingClientRect(),k=Math.max(w/r.width,h/r.height);set([a-(e.clientX-drag[0])*k,b-(e.clientY-drag[1])*k,w,h]);drag=[e.clientX,e.clientY]});
+  svg.addEventListener('pointerup',()=>drag=null);
+}
+
+/* Território */
+const VARS=[['planted_ha','Soja plantada (ha)','IBGE/PAM'],['tonnes','Produção de soja (t)','IBGE/PAM'],['kg_ha','Rendimento (kg/ha)','IBGE/PAM'],['native_ha','Formações nativas (ha)','MapBiomas col. 11'],['soy_map_ha','Soja mapeada (ha)','MapBiomas col. 11'],['water_ha','Água superficial (ha)','MapBiomas col. 11'],['fires','Focos detectados','INPE, satélite de referência'],['prodes_ha','Incremento PRODES (ha)','INPE/TerraBrasilis']];
+function multiple([key,title,source]){
+  const rows=G.annual.filter(r=>r[key]!=null),years=[...new Set(rows.map(r=>r.year))].sort((a,b)=>a-b),max=Math.max(...rows.map(r=>r[key]))*1.08;
+  const x=y=>64+(y-years[0])/(years.at(-1)-years[0])*520,y=v=>190-v/max*176;
+  return card(title,source,'<svg viewBox="0 0 600 214">'+[0,.5,1].map(t=>`<line class="axis" x1="64" x2="584" y1="${y(t*max/1.08)}" y2="${y(t*max/1.08)}"/><text x="58" y="${y(t*max/1.08)+4}" text-anchor="end">${num(t*max/1.08)}</text>`).join('')+
+  Object.keys(G.places).map((code,i)=>{const s=rows.filter(r=>r.code===code).sort((a,b)=>a.year-b.year),c=i?'var(--s2)':'var(--s1)';
+    return `<polyline fill="none" stroke="${c}" stroke-width="2" points="${s.map(r=>x(r.year)+','+y(r[key])).join(' ')}"/>`+s.map(r=>`<circle cx="${x(r.year)}" cy="${y(r[key])}" r="4" fill="${c}" data-tip="${r.place} · ${r.year}\n${num(r[key])}"/>`).join('')}).join('')+
+  [years[0],years[Math.floor(years.length/2)],years.at(-1)].map(t=>`<text x="${x(t)}" y="208" text-anchor="middle">${t}</text>`).join('')+'</svg>');
+}
+const territory=()=>legend(Object.values(G.places).map((n,i)=>[i?'var(--s2)':'var(--s1)',n]))+'<div class="grid k2">'+VARS.map(multiple).join('')+'</div>';
+
+/* Método */
+function method(){
+  return card('Controles documentais','Conferidos na consolidação',table(['Bloco','Controle','Situação','Detalhe'],doc.checks.map(c=>[c.block,c.check,c.status==='ok'?'✓ ok':'⚠ não medido',c.detail])),'txt')+
+  '<div style="height:16px"></div>'+card('Camadas geográficas recalculadas das fontes brutas','Comparação com a edição territorial anterior. PRODES muda de método de cálculo de área.',table(['Variável','Comparações','Maior diferença','Maior diferença %','Situação'],D.geo_checks.map(c=>[(VARS.find(v=>v[0]===c.variable)||[0,{harvest_ha:'Soja colhida (ha)',mapped_ha:'Área mapeada (ha)'}[c.variable]||c.variable])[1],c.n,num(c.max_abs,2),num(c.max_pct,3)+'%',c.status==='ok'?'✓ ok':'⚠ falha'])))+
+  '<div style="height:16px"></div>'+card('Fontes brutas','SHA-256 (início)',table(['Arquivo','SHA-256'],Object.entries(G.sources).map(([k,v])=>[k,v.slice(0,16)])))+`<p class="sub">Síntese ${doc.summary.synthesis} · resultados ${doc.edition} · território ${G.territory_edition}</p>`;
+}
+
+const PAGES=[['Síntese',overview],['Mapas',maps],['Critérios',criteria],['Tempo e grupos',time],['Território',territory],['Método',method]];
+let page=Math.max(0,PAGES.findIndex((_,i)=>location.hash==='#'+i));
+function render(){
+  $('#nav').innerHTML=PAGES.map(([n],i)=>`<button data-page="${i}" aria-selected="${i===page}">${n}</button>`).join('');
+  $('#main').innerHTML=PAGES[page][1]();
+  if($('#order'))$('#order').value=order;
+  wireMap();$('#tip').style.display='none';
+}
+const stop=()=>{clearInterval(M.timer);M.timer=null};
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.dataset.page!==undefined){stop();page=+t.dataset.page;history.replaceState(null,'','#'+page);render()}
+  else if(t.dataset.point!==undefined){M.sel=+t.dataset.point;render()}
+  else if(t.id==='reset'){M.view=null;render()}
+  else if(t.id==='play'){if(M.timer)stop();else M.timer=setInterval(()=>{M.year=M.year>=2025?2017:M.year+1;render()},1100);render()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='order'){order=t.value;render()}
+  else if(t.id==='year'){M.year=+t.value;render()}
+  else if(t.dataset.layer){M[t.dataset.layer]=t.checked;render()}
+});
+document.addEventListener('mousemove',e=>{
+  const tip=$('#tip'),t=e.target.closest&&e.target.closest('[data-tip]');
+  if(!t){tip.style.display='none';return}
+  tip.textContent=t.dataset.tip;tip.style.display='block';
+  tip.style.left=Math.min(e.clientX+14,innerWidth-290)+'px';tip.style.top=e.clientY+14+'px';
+});
+render();
+</script>
+</body>
+</html>
