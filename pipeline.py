@@ -224,7 +224,7 @@ def main():
 
         edition = latest_edition(dest)
         findings.build(edition)
-        page = panel.build(dest, edition) / "Observatorio.html"
+        page = panel.build(dest, edition, args.source) / "Observatorio.html"
         print(page)
         show(page, args.no_browser)
         return

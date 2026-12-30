@@ -14,6 +14,7 @@ from shapely.geometry import shape
 from shapely.ops import transform
 
 from . import territory_sources as src
+from .coordinates import parse
 from .page_verify import locate
 from .storage import read, write
 from .synthesis import digest, require
@@ -23,47 +24,6 @@ GEOD = Geod(ellps="GRS80")
 PROJECT = Transformer.from_crs(
     4674, "+proj=laea +lat_0=-13 +lon_0=-56 +ellps=GRS80 +units=m", always_xy=True
 ).transform
-ANG = r"""(\d{1,3})\s*[°º]\s*(\d{1,2})\s*['’′]\s*(\d{1,2}(?:[.,]\s*\d(?:\s?\d){0,4})?)\s*["”″'’]{1,2}\s*([SWO])"""
-SEP = r"\s*(?:[/,;]|e|longitude:?|latitude:?)?\s*"
-DMS = re.compile(r"(?<!\d)" + ANG + SEP + ANG, re.IGNORECASE)
-DEC = re.compile(
-    r"(?<!\d)(-\d{1,2}[.,]\d{4,8})" + SEP + r"(-\d{1,2}[.,]\d{4,8})(?!\d)",
-    re.IGNORECASE,
-)
-
-
-def angle(parts):
-    d, m, s, _h = parts
-    s = float(s.replace(",", ".").replace(" ", ""))
-    if int(m) >= 60 or s >= 60:
-        return None
-    return -(int(d) + int(m) / 60 + s / 3600)
-
-
-def parse(text):
-    text = " ".join(text.split())
-    for pat in (DMS, DEC):
-        for m in pat.finditer(text):
-            a = m.groups()
-            if pat is DMS:
-                if (a[3].upper() == "S") == (a[7].upper() == "S"):
-                    continue
-                lat, lon = angle(a[:4]), angle(a[4:])
-                if a[3].upper() != "S":
-                    lat, lon = lon, lat
-                if None in (lat, lon):
-                    continue
-            else:
-                lon, lat = sorted(float(v.replace(",", ".")) for v in a)
-            if src.BOX[0] < lon < src.BOX[2] and src.BOX[1] < lat < src.BOX[3]:
-                yield (
-                    round(lon, 6),
-                    round(lat, 6),
-                    m[0],
-                    text[max(0, m.start() - 105) : m.start()],
-                )
-
-
 def extract(root, edition, originals, bounds):
     versions = {x["block_id"]: x for x in read(root / "full_review/versions.csv")}
     blocks = read(edition / "benchmarks.csv")
@@ -78,7 +38,7 @@ def extract(root, edition, originals, bounds):
         v = versions[bid]
         with fitz.open(paths[bid.split("#")[0]]) as doc:
             for n in range(int(v["start"]), int(v["end"]) + 1):
-                for lon, lat, quote, context in parse(doc[n - 1].get_text()):
+                for lon, lat, quote, context in parse(doc[n - 1].get_text(), src.BOX):
                     matches = [
                         code
                         for code, g in bounds.items()

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import geodata
+from . import geodata, municipal, satellite
 from .integrity import digest, latest, require
 
 TEMPLATE = Path(__file__).with_name("panel.html")
@@ -75,7 +75,7 @@ def write_csv(path, rows):
         w.writerows(rows)
 
 
-def build(dest, edition):
+def build(dest, edition, source):
     geo, geo_checks = geodata.build(dest, edition)
     checks = geo_summary(geo_checks)
     require(all(c["status"] == "ok" for c in checks), "camadas geográficas divergentes")
@@ -88,7 +88,13 @@ def build(dest, edition):
     geo["crosswalk"] = [dict(r, point=ids[r["point"]]) for r in cross]
     geo["rings"] = [dict(r, point=ids[r["point"]]) for r in geo["rings"]]
 
-    data = {"doc": documentary(edition), "geo": geo, "geo_checks": checks}
+    data = {
+        "doc": documentary(edition),
+        "geo": geo,
+        "geo_checks": checks,
+        "br": municipal.build(dest, edition, source),
+        "sat": satellite.load(dest),
+    }
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     template = TEMPLATE.read_text(encoding="utf-8")
     require(template.count("__DATA__") == 1, "molde do painel")

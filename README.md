@@ -43,7 +43,7 @@ Para PDFs digitalizados, disponibilize o Tesseract com por, eng e spa. Confira o
 .venv\Scripts\python.exe pipeline.py --figures
 ```
 
-`--panel` recalcula soja, cobertura, focos e PRODES das fontes em `outputs/observatorio/territory_sources`, confere com a edição territorial anterior e grava um HTML autônomo (mapas interativos) em `panel/` na edição atual. `--figures` gera PNG, PDF e legendas em `figures/`. O painel cita grupos e coordenadas: não o publique.
+`--panel` cobre os 5.570 municípios (soja mapeada e vegetação nativa do MapBiomas, focos do INPE), localiza as coordenadas citadas nas auditorias e traz as análises Sentinel-2 do piloto. Também recalcula soja, cobertura, focos e PRODES das fontes em `outputs/observatorio/territory_sources`, confere com a edição territorial anterior e grava um HTML autônomo (mapas interativos) em `panel/` na edição atual. `--figures` gera PNG, PDF e legendas em `figures/`. O painel cita grupos e coordenadas: não o publique.
 
 ## Estrutura
 

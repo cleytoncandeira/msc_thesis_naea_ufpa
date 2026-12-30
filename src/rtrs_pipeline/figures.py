@@ -14,6 +14,8 @@ HEAT = "#fbe3b0 #f4b34f #e2771f #b04714 #6a250d".split()
 CUTS = [50, 200, 600, 1500]
 YEARS = range(2017, 2026)
 CAPTIONS = {
+    "fig7_municipios": "Soja mapeada e vegetação nativa (MapBiomas, coleção 11) em 2025 e variação da vegetação nativa desde 2003, nos 5.570 municípios. Cada ponto está na posição mediana dos focos INPE do município (sem malha municipal). Contorno preto: municípios com coordenada citada em relatórios de auditoria.",
+    "fig8_ndvi": "NDVI Sentinel-2 em 29/07/2024 e 17/09/2024 nas parcelas do piloto. A diferença reflete sobretudo o calendário agrícola e a estação seca.",
     "fig1_mapa_piloto": "Incremento de desmatamento PRODES (2017–2025), focos do satélite de referência em 2024 e coordenadas citadas nos relatórios de auditoria, em Sorriso e Nova Mutum (MT). Coordenadas citadas não delimitam fazendas. Polígonos menores que ~300 m omitidos no desenho. Fontes: INPE; IBGE, malha 2022. Coordenadas geográficas SIRGAS 2000.",
     "fig2_focos_brasil": "Detecções do satélite de referência do INPE em células de 0,5°, 2017–2024. Detecção não mede área queimada.",
     "fig3_criterios": "Classificação documental por critério RTRS nas auditorias sem repetição. SE indica que o relatório não traz evidência, não que houve infração. Classificação automática sem acurácia medida.",
@@ -181,6 +183,53 @@ def territory(plt, data):
     return fig
 
 
+def municipalities(plt, data):
+    from matplotlib.patches import Patch
+
+    br_data = data["br"]
+    last = len(br_data["cover_years"]) - 1
+    rows = [r for r in br_data["rows"] if r[3]]
+    xy = np.array([r[3] for r in rows])
+    soy = np.array([100 * r[4][last] / r[6] for r in rows])
+    native = np.array([100 * r[5][last] / r[6] for r in rows])
+    loss = np.array([100 * max(0, r[5][3] - r[5][last]) / r[6] for r in rows])
+    cited = np.array([r[8] > 0 for r in rows])
+    panels = [("(a) Soja no território, 2025", soy, [1, 10, 25, 50]),
+              ("(b) Vegetação nativa, 2025", native, [20, 40, 60, 80]),
+              ("(c) Perda de nativa, 2003–2025", loss, [2, 5, 10, 20])]
+    fig, axes = plt.subplots(1, 3, figsize=(12, 4.8))
+    for ax, (title, values, cuts) in zip(axes, panels, strict=True):
+        colors = np.array(HEAT)[np.searchsorted(cuts, values, side="left")]
+        ax.scatter(*xy.T, s=5, c=colors, linewidths=0)
+        ax.scatter(*xy[cited].T, s=10, facecolors="none", edgecolors=INK, linewidths=0.6)
+        ax.set(xlim=(-74, -34), ylim=(-34, 6), aspect=1.03)
+        ax.set_title(title, fontsize=10, loc="left")
+        ax.axis("off")
+        labels = [f"até {cuts[0]}%"] + [f"{a}–{b}%" for a, b in zip(cuts, cuts[1:])] + [f"> {cuts[-1]}%"]
+        ax.legend(handles=[Patch(color=c, label=t) for c, t in zip(HEAT, labels, strict=True)],
+                  loc="lower left", frameon=False, fontsize=7)
+    fig.tight_layout()
+    return fig
+
+
+def parcels_ndvi(plt, data):
+    rows = []
+    for p in data["sat"]["parcels"]:
+        obs = sorted((o["date"], o["ndvi"]) for o in data["sat"]["observations"] if o["uid"] == p["uid"])
+        if len(obs) == 2 and None not in (obs[0][1], obs[1][1]):
+            rows.append((obs[0][1], obs[1][1]))
+    rows.sort(reverse=True)
+    july, september = np.array(rows).T
+    x = np.arange(len(rows))
+    fig, ax = plt.subplots(figsize=(7.2, 3.2))
+    ax.vlines(x, july, september, color=GRAY, lw=1.6)
+    ax.plot(x, july, "o", color=BLUE, ms=4, label="julho")
+    ax.plot(x, september, "s", color=AQUA, ms=4, label="setembro")
+    ax.set(ylim=(0, 1), ylabel="NDVI", xlabel=f"Parcelas (n = {len(rows)}), ordenadas pelo NDVI de julho", xticks=[])
+    ax.legend(frameon=False, ncol=2)
+    return fig
+
+
 def build(edition):
     try:
         import matplotlib
@@ -196,14 +245,25 @@ def build(edition):
     out.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False,
                          "axes.edgecolor": "#888", "pdf.fonttype": 42})
-    makers = [pilot_map, fire_maps, criteria, years, sensitivity, territory]
-    for name, make in zip(CAPTIONS, makers, strict=True):
+    makers = {
+        "fig1_mapa_piloto": pilot_map,
+        "fig2_focos_brasil": fire_maps,
+        "fig3_criterios": criteria,
+        "fig4_anos": years,
+        "fig5_sensibilidade": sensitivity,
+        "fig6_territorio": territory,
+        "fig7_municipios": municipalities,
+        "fig8_ndvi": parcels_ndvi,
+    }
+    if not data.get("sat"):
+        del makers["fig8_ndvi"]
+    for name, make in makers.items():
         fig = make(plt, data)
         for kind in ("png", "pdf"):
             fig.savefig(out / f"{name}.{kind}", dpi=300, bbox_inches="tight",
                         metadata={"CreationDate": None} if kind == "pdf" else None)
         plt.close(fig)
-    text = "\n".join(f"**{n}.** {t}\n" for n, t in CAPTIONS.items())
+    text = "\n".join(f"**{n}.** {CAPTIONS[n]}\n" for n in makers)
     Path(out / "LEGENDAS.md").write_text(
         f"# Legendas\n\nDados: síntese `{data['doc']['summary']['synthesis']}`, painel `{folder.name}`.\n\n{text}",
         encoding="utf-8",

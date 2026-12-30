@@ -17,4 +17,4 @@
 
 ## Camadas do painel
 
-`geodata.py` lê as fontes de `territory_sources` (hashes conferidos contra o manifesto territorial) e recalcula as variáveis com numpy. `geo_checks.csv` registra cada comparação com a edição anterior.
+`municipal.py` monta a camada nacional (posição do município pela mediana dos focos; não há malha nacional). `satellite.py` preserva em `outputs/observatorio/orbital_snapshot` os resultados Sentinel-2 que só existiam no painel antigo. `geodata.py` lê as fontes de `territory_sources` (hashes conferidos contra o manifesto territorial) e recalcula as variáveis com numpy. `geo_checks.csv` registra cada comparação com a edição anterior.
