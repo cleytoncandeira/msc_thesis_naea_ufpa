@@ -261,3 +261,10 @@ def agents(root, budget=0):
     if budget:
         consult(root, folder, budget)
     return folder
+
+
+def brazil(root):
+    from .brazil import build
+
+    build(root)
+    return observatory(root)

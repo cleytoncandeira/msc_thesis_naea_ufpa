@@ -80,3 +80,31 @@ function teamPanel(){
  (a.execution?card('Pesquisa local','Relatos semelhantes em outros PDFs',note(a.execution.local_jobs+' tarefas locais, incluindo resultados recuperados do cache. O índice compara termos do mesmo indicador. Proximidade textual não confirma escopo.')+table('Indicador|Referências candidatas',a.analogies.map(x=>[esc(x.indicator),x.matches.map(y=>esc(y.pdf)+' · p. '+esc(y.page)+' · '+esc(y.scope)).join('<br>')||'Sem referência suficiente']))):'')+
  (a.exploration.available?card('03 / Exploração e inferência','Sensibilidade ao vínculo territorial',table('Filtro|CAR distintos|PRODES|Interior de 30 m|PRODES (%)',a.inference.environment.map(x=>[names[x.filter],x.n,x.prodes,x.inner,x.percent==null?'—':x.percent.toLocaleString('pt-BR')]))+note('Uma interseção em 2017–2025 é suficiente. O filtro é aplicado aos pontos antes de contar cada CAR uma vez. Os grupos se sobrepõem. Não há identificação causal nem atribuição de responsabilidade.')):note('Aguardando edição ambiental compatível.'))
 }
+
+let soyYear='2024',soyState='BR',soyFilter='points',soySort='tonnes',soyPage=0;
+function resetSoja(){soyYear='2024';soyState='BR';soyFilter='points';soySort='tonnes';soyPage=0}
+V.addEventListener('change',e=>{
+ const k=e.target.id,t=e.target.value;
+ if(k==='soyYear')soyYear=t;else if(k==='soyState')soyState=t;else if(k==='soyFilter')soyFilter=t;else if(k==='soySort')soySort=t;else return;
+ soyPage=0;soja()
+});
+V.addEventListener('click',e=>{const b=e.target.closest('[data-soypage]');if(b){soyPage=Number(b.dataset.soypage);soja();V.querySelector('#soy-list').scrollIntoView()}});
+function soja(){
+ const B=D.brazil,Y=+soyYear,uf=soyState,m=soyFilter,rank=soySort;
+ const all=B.summary,yr=all.filter(x=>x.year===Y),hist=all.filter(x=>x.uf===uf),s=yr.find(x=>x.uf===uf);
+ const fmt=x=>x==null?'—':x.toLocaleString('pt-BR',{maximumFractionDigits:2}),pct=x=>x==null?'—':fmt(x)+'%';
+ const field=m+'_pct',ind=m+'_n',prod=m+'_t';
+ const selected=B.rows.filter(r=>r[B.columns.indexOf('year')]===Y&&(uf==='BR'||r[B.columns.indexOf('uf')]===uf)).map(r=>Object.fromEntries(B.columns.map((k,i)=>[k,r[i]])));
+ const missing=selected.filter(x=>x.tonnes>0&&!x[m]).sort((a,b)=>b.tonnes-a.tonnes);
+ output=selected.sort((a,b)=>(b[rank]??-1)-(a[rank]??-1));
+ const sets=[['points','Acervo histórico'],['strict','Sinal explícito sem conflito de UF'],['same_year','Bloco do mesmo ano']];
+ const filters=select('soyState',yr.map(x=>[x.uf,x.uf==='BR'?'Brasil':x.uf]),uf)+select('soyYear',arr(hist.map(x=>String(x.year))),soyYear)+select('soyFilter',sets,m)+select('soySort',[['tonnes','Produção'],['fires','Focos'],['polygons','Polígonos PRODES']],rank);
+ const chart=hist.map(x=>'<div class="bar"><div class="line"><span>'+x.year+'</span><b>'+pct(x[field])+'</b></div><div class="track"><i style="width:'+(x[field]||0)+'%;background:'+(x.year===Y?'#b94b1b':'#187f72')+'"></i></div></div>').join('');
+ const linkPage=(i,label)=>'<button data-soypage="'+i+'">'+label+'</button>';
+ V.innerHTML=pageIntro('Onde o acervo alcança a soja brasileira?','PAM • IBGE e INPE · 2017–2024. Cada município entra uma vez por ano. O percentual mede toda a soja produzida nos municípios com ponto documental. A parcela certificada permanece desconhecida.')+
+ controls(filters)+kpis([['Produção total',fmt(s.tonnes),'toneladas em '+uf],['Municípios produtores',fmt(s.producers),'produção positiva'],['Com ponto',s[ind],'entre os produtores'],['Participação',pct(s[field]),fmt(s[prod])+' toneladas nesses municípios']])+
+ grid(card('01 / '+uf,'Participação na produção',chart+note('Escala de 0 a 100%. A presença histórica usa pontos de qualquer ano. O filtro anual usa apenas o ano do bloco associado ao ponto.')),card('02 / '+Y,'Maiores produtores sem ponto no filtro',missing.length?bars(missing.slice(0,8).map(x=>[x.name+' · '+x.uf,x.tonnes]))+note('Toneladas de soja. A falta de um ponto no acervo não indica ausência de certificação.') :note('Nenhum município produtor fora do recorte.'))) +
+ card('03 / Sensibilidade','O que muda ao exigir coincidência temporal?',table('Filtro|Produtores com ponto|Toneladas|Fração da produção',sets.map(([k,n])=>[n,s[k+'_n'],fmt(s[k+'_t']),pct(s[k+'_pct'])]))+note('Os dois filtros históricos incluem todo o período. O filtro anual admite sinais inferidos e pode perder relatórios sem data.'))+
+ card('04 / Brasil · '+Y,'Distribuição estadual',table('UF|Produtores|Com ponto|Soja (t)|Participação no estado|Focos|Polígonos PRODES',yr.filter(x=>x.uf!=='BR').sort((a,b)=>b.tonnes-a.tonnes).map(x=>[x.uf,x.producers,x[ind],fmt(x.tonnes),pct(x[field]),fmt(x.fires),fmt(x.polygons)]))+note('Focos do satélite de referência e polígonos da classe DESMATAMENTO em toda a UF. Cada polígono é contado pelo ponto interno. Não representam hectares, incêndios únicos ou responsabilidade do produtor.'))+
+ '<div id="soy-list"></div>'+card('05 / Consulta municipal','Municípios de '+uf+' · '+Y, (soyPage?linkPage(soyPage-1,'Anterior'):'')+' '+(soyPage+1)+' / '+Math.ceil(output.length/50)+' '+((soyPage+1)*50<output.length?linkPage(soyPage+1,'Próxima'):'')+table('Município|UF|Ponto no filtro|Soja (t)|Colhida (ha)|Focos|Polígonos',output.slice(soyPage*50,soyPage*50+50).map(x=>[esc(x.name),x.uf,x[m]?'Sim':'—',fmt(x.tonnes),fmt(x.harvest_ha),fmt(x.fires),fmt(x.polygons)]))+note('Exportar CSV inclui todas as linhas da UF e do ano nos três filtros. Malha IBGE 2024 fixa. Traço na coluna de produção indica informação indisponível. A PAM pode usar limites distintos em anos anteriores.'))
+}

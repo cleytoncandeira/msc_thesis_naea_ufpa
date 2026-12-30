@@ -370,6 +370,17 @@ def build(root):
                 "base nacional alterada",
             )
             data["national"] = json.loads((folder / "br.json").read_bytes())
+            if (folder / "brazil/LATEST").is_file():
+                from .agents import latest
+
+                country, info = latest(folder / "brazil")
+                panel = country / "panel.json"
+                require(
+                    info["source"] == meta["files"]["br.json"]
+                    and digest(panel) == info["files"]["panel.json"],
+                    "comparação nacional incompatível",
+                )
+                data["brazil"] = json.loads(panel.read_bytes())
             env = folder / "landscape"
             if (env / "LATEST").is_file():
                 key = (env / "LATEST").read_text().strip()

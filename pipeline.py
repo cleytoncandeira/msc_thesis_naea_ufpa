@@ -32,6 +32,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     src = parser.add_mutually_exclusive_group()
     src.add_argument(
+        "--brazil",
+        action="store_true",
+        help="Comparar o acervo com a soja e sinais ambientais nas 27 UFs",
+    )
+    src.add_argument(
         "--agents",
         action="store_true",
         help="Executar equipe local sobre a síntese mais recente",
@@ -167,6 +172,14 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
+    if args.brazil:
+        from rtrs_pipeline.runner import brazil
+
+        page = brazil(dest / (dest / "LATEST").read_text().strip())
+        print(page)
+        if not args.no_browser:
+            webbrowser.open(page.resolve().as_uri())
+        return
     if args.agents:
         from rtrs_pipeline.runner import agents
 
