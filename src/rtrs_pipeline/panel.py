@@ -7,9 +7,10 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import farms, geodata, municipal, satellite
+from . import car, farms, geodata, municipal, satellite
 from .integrity import digest, latest, require
 
+CONFRONT = Path(__file__).with_name("confronto.html")
 TEMPLATE = Path(__file__).with_name("panel.html")
 SEED, DRAWS = 42, 4000
 TOP_GROUPS = 10
@@ -127,8 +128,10 @@ def build(dest, edition, source):
         )
         for r in data["farms"]["confront"]
     ]
-    for r in data["farms"]["confront"]:
-        del r["passage"]
+    # A comparação com o CAR tem página própria e leve; o painel só aponta para ela.
+    farm = data["farms"]
+    confront = car.page_data(farm.pop("confront"), farm.pop("parcels"), farm["sites"])
+    farm.pop("rules")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     template = TEMPLATE.read_text(encoding="utf-8")
     require(template.count("__DATA__") == 1, "molde do painel")
@@ -145,6 +148,10 @@ def build(dest, edition, source):
             write_csv(temp / "locais.csv", sites)
         if review:
             write_csv(temp / "confronto.csv", review)
+        light = json.dumps(confront, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+        (temp / "Confronto.html").write_text(
+            CONFRONT.read_text(encoding="utf-8").replace("__DATA__", light), encoding="utf-8"
+        )
         manifest = {
             "documentary": data["doc"]["edition"],
             "territory": geo["territory_edition"],

@@ -130,6 +130,21 @@ def _rows(path):
         return list(csv.DictReader(f))
 
 
+def page_data(rows, parcels, sites):
+    """Dados da página de confronto: um caso por linha e um imóvel por código do CAR."""
+    by_id = {s["id"]: s for s in sites}
+    cases = [
+        dict(
+            {k: r[k] for k in ("criterion", "year", "status", "evidence", "value", "sources", "passage")},
+            id=f"{r['criterion']}|{r['year']}|{' '.join(r['sites'])}|{r['sources']}",
+            places=", ".join(dict.fromkeys(f"{by_id[s]['mun']}/{by_id[s]['uf']}" for s in r["sites"])),
+            parcels=r["properties"],
+        )
+        for r in rows
+    ]
+    return dict(cases=cases, parcels={p["code"]: p for p in parcels.values()})
+
+
 def corpus_verdicts(edition):
     stamp = (edition / "corpus/LATEST").read_text(encoding="utf-8").strip()
     folder = edition / "corpus" / stamp

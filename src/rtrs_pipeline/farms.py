@@ -240,7 +240,15 @@ def parcel(cache, site, polys, covered, fires):
     near = (lon >= box[0]) & (lon <= box[2]) & (lat >= box[1]) & (lat <= box[3]) & (year >= YEARS[0] - 1)
     ix = np.flatnonzero(near)
     ix = ix[car.inside(lon[ix], lat[ix], shapes)]
+    pad = max(box[2] - box[0], box[3] - box[1]) * 0.12 + 0.004
+    view = (box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad)
+    cleared = [
+        [p[0], [[round(x, 4), round(y, 4)] for x, y in geodata.simplify(p[1][0], 0.0004)]]
+        for p in polys
+        if p[0] in YEARS and overlaps(p[2], view)
+    ]
     return dict(
+        cleared=cleared,
         code=props.get("cod_imovel", ""),
         status=props.get("status_imovel", ""),
         created=str(props.get("dat_criacao") or "")[:10],
