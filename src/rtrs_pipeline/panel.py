@@ -130,6 +130,7 @@ def build(dest, edition, source):
     ]
     # A comparação com o CAR tem página própria e leve; o painel só aponta para ela.
     farm = data["farms"]
+    per_property = car.by_property(farm["confront"], farm["parcels"])
     confront = car.page_data(farm.pop("confront"), farm.pop("parcels"), farm["sites"])
     farm.pop("rules")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -148,6 +149,8 @@ def build(dest, edition, source):
             write_csv(temp / "locais.csv", sites)
         if review:
             write_csv(temp / "confronto.csv", review)
+        if per_property:
+            write_csv(temp / "confronto_imoveis.csv", per_property)
         light = json.dumps(confront, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
         (temp / "Confronto.html").write_text(
             CONFRONT.read_text(encoding="utf-8").replace("__DATA__", light), encoding="utf-8"

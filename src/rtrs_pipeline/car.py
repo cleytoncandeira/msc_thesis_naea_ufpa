@@ -94,11 +94,12 @@ def signal(rule, year, parcels):
     return round(total, 1) if measured else None
 
 
-def confront(audits, verdicts, sites_of, parcels):
+def confront(audits, verdicts, sites_of, parcels, borrowed=frozenset()):
     """Uma linha por auditoria e critério testável.
 
     audits: unit -> ano; verdicts: (unit, critério) -> (C/NC/SE, fontes, motivo, trecho);
     sites_of: unit -> ids dos locais citados; parcels: id do local -> imóvel.
+    borrowed: auditorias sem coordenada própria, com os locais de outra do mesmo certificado.
     """
     out = []
     for (unit, criterion), (status, sources, reason, passage) in sorted(verdicts.items()):
@@ -113,6 +114,7 @@ def confront(audits, verdicts, sites_of, parcels):
                 criterion=criterion,
                 year=year,
                 status=status,
+                location="emprestada" if unit in borrowed else "propria",
                 evidence="sem_imovel" if value is None else "sinal" if value >= rule["min"] else "sem_sinal",
                 value="" if value is None else value,
                 sites=sorted(sites_of[unit]),
@@ -130,12 +132,37 @@ def _rows(path):
         return list(csv.DictReader(f))
 
 
+def by_property(rows, parcels):
+    """O veredito do certificado repetido em cada imóvel do grupo, com o satélite daquele imóvel."""
+    by_code = {p["code"]: p for p in parcels.values()}
+    out = []
+    for r in rows:
+        rule = RULES[r["criterion"]]
+        for code in r["properties"]:
+            value = signal(rule, r["year"], [by_code[code]])
+            out.append(
+                dict(
+                    criterion=r["criterion"],
+                    year=r["year"],
+                    certificate_status=r["status"],
+                    location=r["location"],
+                    car=code,
+                    car_created=by_code[code]["created"],
+                    mapped_ha=by_code[code]["mapped_ha"],
+                    value="" if value is None else value,
+                    evidence="sem_dado" if value is None else "sinal" if value >= rule["min"] else "sem_sinal",
+                    sources=r["sources"],
+                )
+            )
+    return out
+
+
 def page_data(rows, parcels, sites):
     """Dados da página de confronto: um caso por linha e um imóvel por código do CAR."""
     by_id = {s["id"]: s for s in sites}
     cases = [
         dict(
-            {k: r[k] for k in ("criterion", "year", "status", "evidence", "value", "sources", "passage")},
+            {k: r[k] for k in ("criterion", "year", "status", "location", "evidence", "value", "sources", "passage")},
             id=f"{r['criterion']}|{r['year']}|{' '.join(r['sites'])}|{r['sources']}",
             places=", ".join(dict.fromkeys(f"{by_id[s]['mun']}/{by_id[s]['uf']}" for s in r["sites"])),
             parcels=r["properties"],
@@ -159,4 +186,5 @@ def corpus_verdicts(edition):
         for r in _rows(folder / "matrix.csv")
         if r["criterion"] in RULES and r["unit"] in audits
     }
-    return audits, verdicts
+    holders = {r["unit"]: r["holder"] for r in _rows(folder / "audits.csv") if r["unit"] in audits}
+    return audits, verdicts, holders

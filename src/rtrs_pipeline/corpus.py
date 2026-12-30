@@ -87,12 +87,74 @@ def cover_date(pages):
     return next(iter(found)) if len(found) == 1 else ("", "")
 
 
+# campos do próprio relatório, usados quando a leitura do bloco não bastou
+DATED = re.compile(
+    r"(?:datas? (?:da|de|das) (?:auditoria|avaliacao)|fechas? (?:de )?auditoria)(?: de (?:vigilancia|monitoramento))?"
+    r" ?(?:\([^)]{0,40}\))? ?(?:de )?:? ?(\d.{0,45}?(?<!\d)20[12]\d(?!\d))"
+)
+STANDARD = re.compile(
+    r"(?<!milho )responsavel(?: avaliacao ?:?)?(?: da rtrs)?[ _]?(?:versao|v\.?) ?:? ?_?(\d\.\d)"
+)
+
+
+def sections(spans, pages):
+    """Texto que pertence a cada bloco: desde o fim do bloco anterior do mesmo PDF até o seu fim."""
+    out, last = {}, {}
+    for block, (start, end) in sorted(spans.items(), key=lambda x: (x[0].split("#")[0], x[1])):
+        document = block.split("#")[0]
+        if document not in pages:
+            continue
+        first = min(last.get(document, 0), start - 1)
+        out[block] = norm(" ".join(pages[document][first:end]))
+        last[document] = end
+    return out
+
+
+def standard(section, document):
+    """Versão da norma da soja: campo "utilizados para a avaliação", senão a seção, senão o documento.
+
+    Modelos que citam 3.1 e 4.0 ficam comparáveis de qualquer forma; vale a mais nova. Mistura com
+    2.0 ou 3.0 fica como divergente.
+    """
+    declared = re.search(r"(?:utilizad[oa]s para a(?:valiacao)?|2\.1 padrao rtrs)(.{0,200})", section)
+    for text in (declared[1] if declared else "", section, document):
+        found = set(STANDARD.findall(text))
+        if len(found) == 1:
+            return found.pop()
+        if found:
+            usable = found & set(SCREEN)
+            return max(usable) if usable and not found & {"2.0", "3.0"} else ""
+    return ""
+
+
+def section_field(rows, texts, documents=None):
+    """Completa versão e data com o que o próprio relatório escreve; divergência fica como está."""
+    for r in rows:
+        text = texts.get(r["block_id"], "")
+        if not r["year"]:
+            # intervalo com ano final errado no relatório (ex.: 2019 a 2016): vale o início
+            found = {
+                d if (d := dates(x))[0] else dates(re.match(r".*?20[12]\d", x)[0])
+                for x in DATED.findall(text)
+            }
+            if len({year for year, _ in found if year}) == 1:
+                r["year"], r["days"] = max(found, key=lambda x: (len(x[1]), x[1]))
+                r["date_rule"] = "campo_da_secao"
+        if r["version"] not in SCREEN:
+            # o resto do PDF só responde por quem não declarou nada e é posterior à norma 3.1:
+            # auditorias antigas não podem herdar a versão de uma auditoria seguinte
+            document = ""
+            if r["version"] == "unknown" and r["year"] >= "2018":
+                document = (documents or {}).get(r["block_id"].split("#")[0], "")
+            r["version"] = standard(text, document) or r["version"]
+
+
 def only(values):
     values = {v for v in values if v}
     return next(iter(values)) if len(values) == 1 else ""
 
 
-def identify(mapping, profiles, covers=None):
+def identify(mapping, profiles, covers=None, texts=None, documents=None):
     """Uma linha por bloco, com titular, data e a regra que os definiu."""
     rows = []
     for m in mapping:
@@ -126,6 +188,7 @@ def identify(mapping, profiles, covers=None):
             found = only(by_name.get(key, ()))
             r["holder"] = found or "nome:" + key
             r["holder_rule"] = "nome_de_um_unico_certificado" if found else "nome_normalizado"
+    section_field(rows, texts or {}, documents)
     docs = defaultdict(list)
     for r in rows:
         docs[r["document"]].append(r)
@@ -286,14 +349,17 @@ def build(edition, originals):
     paths = locate(Path(originals), need)
     if set(paths) != need:
         raise SystemExit(f"PDFs ausentes ou alterados: {len(need - set(paths))}")
-    covers = {u: cover_date(pdf_pages(p)) for u, p in paths.items()}
-    rows = identify(mapping, profiles, covers)
+    originals_text = {u: pdf_pages(p) for u, p in paths.items()}
+    covers = {u: cover_date(t) for u, t in originals_text.items()}
+    spans = {r["block_id"]: (int(r["start"]), int(r["end"])) for r in read(review / "versions.csv")}
+    documents = {u: norm(" ".join(t)) for u, t in originals_text.items()}
+    rows = identify(mapping, profiles, covers, sections(spans, originals_text), documents)
     units = units_of(rows)
     texts = {(x["block_id"], x["criterion_id"]): x for x in read(review / "semantic.csv")}
     hints = defaultdict(Counter)
     for x in read(review / "component_review.csv"):
         hints[x["block_id"], x["criterion"]][x["route"]] += 1
-    pages = {u: [compact(t) for t in pdf_pages(p)] for u, p in paths.items()}
+    pages = {u: [compact(t) for t in originals_text[u]] for u in paths}
     tables = table_findings(edition)
     matrix = classify(units, texts, hints, pages, tables)
     duplicate = repeats(units, matrix, tables)

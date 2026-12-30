@@ -76,8 +76,17 @@ def points_in_reports(source, edition, identity, town):
     for (document, _), text in pages.items():
         plain[document] += municipal.key(text, "")[0]
     found = defaultdict(set)
+    # PDF com uma só auditoria: anexos fora do trecho dos critérios também são dela
+    single = defaultdict(set)
+    for r in identity.values():
+        single[r["document"]].add((r["holder"], r["year"], r["days"], r["version"]))
+    last_page = defaultdict(int)
+    for document, page in pages:
+        last_page[document] = max(last_page[document], page)
     for block, r in identity.items():
         first, last = spans[block]
+        if len(single[r["document"]]) == 1:
+            first, last = 1, last_page[r["document"]]
         for page in range(first, last + 1):
             text = pages.get((r["document"], page), "")
             near = {(x, y) for x, y, _, _ in coordinates.parse(text, municipal.BRAZIL)}
@@ -281,12 +290,17 @@ def parcel(cache, site, polys, covered, fires):
 
 
 def confrontation(edition, keys, parcels):
-    audits, verdicts = car.corpus_verdicts(edition)
-    sites_of = defaultdict(set)
+    """Auditorias sem coordenada própria usam as fazendas do mesmo certificado, com essa marca."""
+    audits, verdicts, holders = car.corpus_verdicts(edition)
+    sites_of, holder_sites = defaultdict(set), defaultdict(set)
     for site, units in keys.items():
         for holder, year, when, version in units:
             sites_of[car.unit_id(holder, year, when, version)].add(site)
-    return car.confront(audits, verdicts, sites_of, parcels)
+            holder_sites[holder].add(site)
+    borrowed = {u for u in audits if u not in sites_of and holders[u] in holder_sites}
+    for unit in borrowed:
+        sites_of[unit] = holder_sites[holders[unit]]
+    return car.confront(audits, verdicts, sites_of, parcels, borrowed)
 
 
 def build(dest, edition, source):
