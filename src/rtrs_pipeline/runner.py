@@ -200,6 +200,13 @@ def synthesize(root, originals, adjudication=None):
 def observatory(root):
     from .observatory import build as integrate
 
+    from .agents import latest
+
+    base = root / "full_review/synthesis"
+    if (base / "LATEST").is_file():
+        _, manifest = latest(base)
+        if {"matrix.csv", "trace.csv"} <= manifest.get("files", {}).keys():
+            agents(root)
     return integrate(root)
 
 
@@ -245,3 +252,9 @@ def landscape(root):
 
     build(root)
     return observatory(root)
+
+
+def agents(root):
+    from .agents import run
+
+    return run(root)

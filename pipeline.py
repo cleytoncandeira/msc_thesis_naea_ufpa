@@ -32,6 +32,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     src = parser.add_mutually_exclusive_group()
     src.add_argument(
+        "--agents",
+        action="store_true",
+        help="Executar equipe local sobre a síntese mais recente",
+    )
+    src.add_argument(
         "--landscape",
         action="store_true",
         help="Cruzar CAR, PRODES, focos e água com o inventário nacional local",
@@ -154,6 +159,11 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
+    if args.agents:
+        from rtrs_pipeline.runner import agents
+
+        print(agents(dest / (dest / "LATEST").read_text().strip()))
+        return
     if args.landscape:
         from rtrs_pipeline.runner import landscape
 

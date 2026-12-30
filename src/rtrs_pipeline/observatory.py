@@ -432,6 +432,12 @@ def build(root):
                     data["longitudinal"] = json.loads(payload.read_bytes())
         else:
             print("Outra edição territorial. Refaça --territory para incluí-la.")
+    if (root / "agents/LATEST").is_file():
+        from .agents import current
+
+        team = current(root)
+        if team:
+            data["agents"] = team
     page = root / "Observatorio_Integrado_RTRS.html"
     before, after = (
         Path(__file__)

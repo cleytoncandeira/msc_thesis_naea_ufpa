@@ -67,3 +67,15 @@ function limites(){
  card('04 / Série anual','Supressão mapeada e focos',table('Recorte|Ano|Área (ha)|PRODES (ha)|Interior (ha)|Focos',output.map(x=>[esc(x.id),x.year,fmt(x.ha),fmt(x.loss_ha),fmt(x.interior_ha),x.fires]))+note('A exportação usa o ponto selecionado. O ano PRODES segue o ciclo do produto. Focos não medem área queimada.'))+
  card('05 / Acervo completo','PDFs sem ponto utilizável no Brasil',table('Relatório|Pág.|Motivo|Referência',L.residual.map(x=>[esc(x.pdf),esc(x.page),esc(x.status),esc(x.anchor)]))+note('A referência orienta a conferência. Nenhum endereço foi substituído pelo centro do município.'))
 }
+
+function teamPanel(){
+ const a=D.agents,v=a.validation,q=a.review.queue,rows=a.engineering.actions;
+ const names={todos:'Todos os CAR candidatos',explicitos:'Ponto explícito sem conflito de UF',unicos:'Anterior e um só CAR por ponto'};
+ const jobs={'insuficiente':'Evidência insuficiente','sem_pista_localizada':'Sem pista','somente_cruzada':'Só evidência cruzada','verificacao_tecnica':'Trecho não confirmado','tensao_a_conferir':'Evidências em tensão','vinculo_temporal':'Vigência','ressalva_a_conferir':'Ressalva','multiple':'Vários CAR por ponto','no_car':'Sem CAR','scope':'Escopo da auditoria','territorio':'Edição territorial'};
+ output=rows.map(x=>({...x,groups:a.batches[x.group]||''}));
+ V.innerHTML=pageIntro('O que ainda exige uma decisão?','A equipe local verifica a edição, pesquisa as fontes e agrupa exceções. As propostas ficam separadas das decisões científicas.')+
+ controls('')+kpis([['Posições',v.positions,'auditoria × critério'],['Identidade',a.engineering.identity_pending,'registros a conferir'],['Escopo',q.length,'páginas a conferir'],['Chamadas a modelos',a.model_calls,'processamento local']])+
+ card('01 / Validação e engenharia','Encaminhamentos',table('Motivo|Quantidade|Grupos de fontes|Regra aplicada',output.map(x=>[esc(jobs[x.group]||x.group),x.count,x.groups||'—',esc(x.action)]))+note('Os motivos de SE contam posições. As linhas territoriais contam pontos. As pendências de identidade podem compartilhar fontes.'))+
+ card('02 / Pesquisa documental','Escopos sem confirmação',q.length?table('Relatório|Página|Eventos|Códigos com escopos divergentes',q.map(x=>[esc(x.pdf),esc(x.page),x.events,x.conflicting]))+note('Uma página reúne vários eventos. O uso do mesmo código em outros PDFs serve como pista, sem alterar a classificação.'):note('Nenhuma página com escopo desconhecido.'))+
+ (a.exploration.available?card('03 / Exploração e inferência','Sensibilidade ao vínculo territorial',table('Filtro|CAR distintos|PRODES|Interior de 30 m|PRODES (%)',a.inference.environment.map(x=>[names[x.filter],x.n,x.prodes,x.inner,x.percent==null?'—':x.percent.toLocaleString('pt-BR')]))+note('Uma interseção em 2017–2025 é suficiente. O filtro é aplicado aos pontos antes de contar cada CAR uma vez. Os grupos se sobrepõem. Não há identificação causal nem atribuição de responsabilidade.')):note('Aguardando edição ambiental compatível.'))
+}

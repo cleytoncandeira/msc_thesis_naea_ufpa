@@ -93,10 +93,12 @@ if(D.orbit)sections.splice(1,0,['Imóveis e satélites',{cadastro:'Vínculos CAR
 if(D.longitudinal)sections.splice(1,0,['Painel longitudinal',{fundos:'CAR histórico e SIGEF',mudancas:'Perímetros e mudança',hidro:'Água e chuva'}]);
 if(D.national)sections.splice(1,0,['Brasil · Acervo',{brasil:'Mapa nacional',brserie:'Fogo e chuva',brdocs:'Cobertura dos PDFs'}]);
 if(D.landscape)sections[1][1].limites='CAR, PRODES e água';
+if(D.agents)sections[0][1].equipe='Agentes e decisões';
 const all=Object.assign({},...sections.map(x=>x[1])),panels={inicio:home,criterios:conformity,empresas:company,tempo:timeTab,lacunas:transparency,nc,perfis:multi,inferencia:inference,metodo:method};
 let idx=0,current='',activeUrl=null;
 if(D.national)Object.assign(panels,{brasil,brserie,brdocs});
 if(D.landscape)panels.limites=limites;
+if(D.agents)panels.equipe=teamPanel;
 if(D.longitudinal)Object.assign(panels,{fundos,mudancas,hidro});
 if(D.orbit)Object.assign(panels,{cadastro,orbital,cicatrizes});
 if(D.geo)Object.assign(panels,{mapa,municipios,entorno});
