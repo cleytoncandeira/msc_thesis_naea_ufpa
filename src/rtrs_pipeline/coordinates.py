@@ -10,7 +10,7 @@ import re
 LAT_MAX, LON_MIN, LON_MAX = 34.0, 34.8, 74.0
 
 DMS = (
-    r"(?<![\d.,])(?P<d>\d{1,2})\s*(?:[°º˚]|(?<=\d)o(?=\s*\d))\s*(?P<m>\d{1,2})\s*[°º]?\s*['’′´]\s*"
+    r"(?<![\d.,])(?P<d>\d{1,2})\s*(?:[°º˚]|(?<=\d)o(?=\s*\d)|\.(?=\s?\d{1,2}\s?['’′]\s?\d))\s*(?P<m>\d{1,2})\s*[°º]?\s*['’′´]\s*"
     r"(?P<s>\d{1,2}(?:[.,]\s?\d(?:\s?\d(?!\d*\s*[°º˚o])){0,4})?)(?!\d)\s*[\"”″'’]{0,2}"
 )
 # decimal sem sinal, grau, hemisfério ou rótulo pode ser área: só vale com 5 casas ou mais
@@ -70,29 +70,22 @@ def same_row(gap):
 
 
 def pairs(text, loose):
-    """Primeiro os vizinhos; com `loose`, depois os separados por outras colunas."""
-    free = list(angles(text))
-    for near in (True, False) if loose else (True,):
-        out, rest, i = [], [], 0
-        while i < len(free):
-            a = free[i]
-            b = free[i + 1] if i + 1 < len(free) else None
-            if (
-                b
-                and a[4] != b[4]
-                and (a[5] or b[5])
-                and (
-                    joined(text[a[1] : b[0]])
-                    if near
-                    else same_row(text[a[1] : b[0]])
-                )
-            ):
-                yield a, b
-                i += 2
-            else:
-                rest.append(a)
-                i += 1
-        free = rest
+    """Pares de vizinhos latitude/longitude: o máximo de pares no empate, os de ângulos inequívocos e os mais juntos.
+
+    Parear o primeiro que aparece juntaria a longitude de uma linha com a latitude da seguinte
+    nas tabelas em que o nome da fazenda fica entre as duas. Sem `loose` só saem os colados.
+    """
+    found = list(angles(text))
+    best = [(0, 0, 0, ())] * 2
+    for a, b in zip(found, found[1:]):
+        count, sure, gap, chosen = best[-2]
+        options = [best[-1]]
+        between = text[a[1] : b[0]]
+        if a[4] != b[4] and (a[5] or b[5]) and (joined(between) or same_row(between)):
+            both = sure + (a[5] and b[5])
+            options.append((count + 1, both, gap - len(between), chosen + ((a, b),)))
+        best.append(max(options, key=lambda o: o[:3]))
+    return [(a, b) for a, b in best[-1][3] if loose or joined(text[a[1] : b[0]])]
 
 
 def parse(text, box, loose=False):
@@ -101,7 +94,7 @@ def parse(text, box, loose=False):
     A leitura com `loose` alcança mais tabelas, mas erra mais: quem a usa deve confirmar o ponto.
     """
     text = " ".join(text.split())
-    for first, second in sorted(pairs(text, loose)):
+    for first, second in pairs(text, loose):
         a, o = (first, second) if first[4] else (second, first)
         lat = a[2] if a[3] == "N" else -a[2]
         lon = -o[2]

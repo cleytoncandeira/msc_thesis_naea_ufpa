@@ -11,7 +11,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from . import areas, car, coordinates, geodata, municipal
+from . import areas, car, coordinates, geodata, members, municipal
 from . import territory_sources as src
 from .integrity import require
 
@@ -357,7 +357,13 @@ def build(dest, edition, source):
                         [p[0], [round(float(v), 3) for v in p[2]], geodata.simplify(p[1][0], 0.001)]
                     )
         s["ndvi"] = ndvi.get(s.pop("key"), None)
+    towns = {municipal.key(c["name"], c["uf"])[0] for c in municipal.landcover(cache).values()}
+    listed, coverage = members.build(
+        edition, source, audit_blocks(edition), sites, parcels, distance, JOIN_KM, towns
+    )
     return dict(
+        members=listed,
+        coverage=coverage,
         cited={code: [len(audits), n] for code, (audits, n) in cited.items()},
         audits_located=len(set().union(*(a for a, _ in cited.values()))) if cited else 0,
         radii=list(RADII),

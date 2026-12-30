@@ -11,6 +11,23 @@ from . import car, farms, geodata, municipal, satellite
 from .integrity import digest, latest, require
 
 CONFRONT = Path(__file__).with_name("confronto.html")
+COLUMNS = dict(
+    group="grupo",
+    certificate="certificado",
+    year="ano",
+    farm="fazenda",
+    report="relatorio",
+    location="localizacao",
+    coordinates="coordenada",
+    verdict_4_4="veredito_4_4_desmatamento",
+    satellite_4_4="ha_desmatados",
+    verdict_4_2="veredito_4_2_fogo",
+    satellite_4_2="focos_de_calor",
+    declared_members="membros_declarados",
+    names_read="nomes_lidos",
+    located="localizadas",
+    with_car="com_car",
+)
 TEMPLATE = Path(__file__).with_name("panel.html")
 SEED, DRAWS = 42, 4000
 TOP_GROUPS = 10
@@ -130,6 +147,9 @@ def build(dest, edition, source):
     ]
     # A comparação com o CAR tem página própria e leve; o painel só aponta para ela.
     farm = data["farms"]
+    # Nomes de fazendas e grupos ficam só nos CSV, fora da página.
+    listed = [{COLUMNS.get(k, k): v for k, v in r.items() if k != "unit"} for r in farm.pop("members")]
+    coverage = [{COLUMNS.get(k, k): v for k, v in r.items()} for r in farm.pop("coverage")]
     per_property = car.by_property(farm["confront"], farm["parcels"], farm["sites"])
     confront = car.page_data(farm.pop("confront"), farm.pop("parcels"), farm["sites"])
     farm.pop("rules")
@@ -149,6 +169,10 @@ def build(dest, edition, source):
             write_csv(temp / "locais.csv", sites)
         if review:
             write_csv(temp / "confronto.csv", review)
+        if listed:
+            write_csv(temp / "filiais.csv", listed)
+        if coverage:
+            write_csv(temp / "filiais_cobertura.csv", coverage)
         if per_property:
             write_csv(temp / "confronto_imoveis.csv", per_property)
         light = json.dumps(confront, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")

@@ -347,6 +347,11 @@ O veredito do certificado vale para todas as unidades do grupo: `confronto_imove
 em cada imóvel, com o satélite daquele imóvel. Isso é atribuição do certificado, não verificação
 de campo, porque o certificador visita uma amostra das fazendas. Auditoria sem coordenada própria
 usa os imóveis de outra auditoria do mesmo certificado e fica marcada como `emprestada`.
+
+`filiais.csv` lista as fazendas pelo nome, como escritas nas tabelas de unidades, com o veredito do
+relatório que ampara cada uma; `filiais_cobertura.csv` compara, por auditoria, os membros que o
+relatório declara com os nomes lidos e localizados. A leitura dos nomes é automática e incompleta:
+confira no PDF antes de citar.
 Compara, por auditoria, o veredito dos critérios 4.4 (conversão de áreas naturais) e 4.2 (fogo)
 com o PRODES e os focos de calor dentro do imóvel do CAR que contém a coordenada citada.
 O CAR é o atual do SICAR, não o do ano auditado. Divergência não é prova de infração.

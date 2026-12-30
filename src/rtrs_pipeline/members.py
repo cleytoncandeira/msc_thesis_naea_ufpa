@@ -1,0 +1,252 @@
+"""Lista as filiais pelo nome nas tabelas de unidades e diz quais têm localização.
+
+A leitura do nome é heurística: pega o que vem escrito como "Fazenda X", "Sítio X" e afins nas
+páginas de unidades. Fazendas listadas sem essa palavra ficam de fora.
+"""
+
+import csv
+import json
+import re
+from collections import defaultdict
+
+from . import car, coordinates, corpus, municipal
+from .domain import norm
+
+HEADER = re.compile(
+    r"(?i)nome\s+da\s+(?:fazenda|propriedade|unidade)|endere[çc]o\s+e\s+coordenadas|"
+    r"coordenadas?\s+geogr|unidades\s+dentro\s+do\s+escopo|nombre\s+del\s+(?:campo|establecimiento)"
+)
+LINK = r"(?:(?:d[aeo]s?|e|D[AEO]S?|E) )?"
+NAME = re.compile(
+    r"\b(?:Fazendas?|FAZENDAS?|Faz\.|S[ií]tio|SÍTIO|Est[âa]ncia|ESTÂNCIA|Granja|GRANJA) "
+    rf"({LINK}[A-ZÀ-Ý0-9][\wÀ-ÿ'’-]*(?: {LINK}(?:[A-ZÀ-Ý][\wÀ-ÿ'’-]*|[IVX]+\b|\d{{1,2}}\b)){{0,3}})"
+)
+NOT_NAMES = set(
+    "nome localizacao coordenadas endereco area total produtor propriedade municipio estado soja "
+    "producao auditada auditadas visitada visitadas amostra grupo".split()
+)
+NEAR = 220
+# tabela numerada: "# | Nome da Fazenda | Produtor | ...", em que o nome dispensa a palavra "Fazenda"
+NUMBERED = re.compile(r"(?:#|\bN[º°])\s+Nome\s+da\s+Fazenda")
+ROW = re.compile(r"(?:^|\| )0?(\d{1,3})(?: \| | )((?=[A-ZÀ-Ý]|s[ãa]o )[^|]{2,60}?)(?= \||$)")
+PREFIX = re.compile(r"^(?:fazendas?|faz\.?|sitio|estancia|granja)\s+")
+MEMBERS = re.compile(r"(?i)n[úu]mero\s+de\s+(?:membros|fazendas)[^\d]{0,60}?(\d{1,3})(?!\d)")
+BROKEN = {"santa", "santo", "sao", "nossa", "nossa senhora", "nova", "boa"}
+
+
+def trim(name, towns):
+    """Tira o município que ficou grudado no nome, sem esvaziar o nome."""
+    words = name.split()
+    for size in range(min(4, len(words) - 1), 0, -1):
+        if "".join(re.findall(r"[a-z]+", norm(" ".join(words[-size:])))) in towns:
+            return " ".join(words[:-size])
+    return name
+
+
+def cells(text):
+    """Junta a página numa linha, marcando com | onde havia outra célula ou linha."""
+    return " ".join(re.sub(r"[ \t]{2,}|\s*\n\s*", " | ", text).split())
+
+
+def numbered_rows(line, expected):
+    """Linhas da tabela numerada na ordem 1, 2, 3...; devolve também o próximo número esperado."""
+    rows = []
+    for m in ROW.finditer(line):
+        if int(m[1]) == expected:
+            key = PREFIX.sub("", norm(m[2]))
+            rows.append((m.start(2), m.end(2), PREFIX.sub("", m[2]) if m[2].islower() else m[2], key))
+            expected += 1
+    return rows, expected
+
+
+def read_page(text, towns=frozenset(), rows=None):
+    """(nome, chave, coordenada ou None) de cada filial escrita na página.
+
+    `rows` traz as linhas já achadas numa tabela numerada, no lugar da busca por "Fazenda X".
+    """
+    line = cells(text)
+    points, at = [], 0
+    for x, y, quote, _ in coordinates.parse(line, municipal.BRAZIL, loose=True):
+        start = line.find(quote, at)
+        if start >= 0:
+            points.append((start, start + len(quote), (round(x, 4), round(y, 4))))
+            at = start + 1
+    if rows is None and not HEADER.search(text) and len(points) < 2:
+        return []
+    names = list(rows or ())
+    for m in NAME.finditer(line) if rows is None else ():
+        name = trim(m[1], towns)
+        key = norm(name)
+        if key.split()[0] not in NOT_NAMES:
+            names.append((m.start(), m.end(), name + (" (nome cortado)" if key in BROKEN else ""), key))
+    # numa tabela a coordenada vem sempre depois do nome, ou sempre antes: cada filial só pode
+    # ficar com o que está do seu lado da linha, nunca com o da vizinha
+    def side(after):
+        out, total = {}, 0
+        for i, (start, end, *_) in enumerate(names):
+            if after:
+                limit = names[i + 1][0] if i + 1 < len(names) else len(line)
+                found = [(c - end, p) for c, _, p in points if end <= c < limit and c - end <= NEAR]
+            else:
+                limit = names[i - 1][1] if i else 0
+                found = [(start - d, p) for c, d, p in points if limit <= c and d <= start and start - d <= NEAR]
+            if found:
+                gap, out[i] = min(found)
+                total += gap
+        return (len(out), -total), out
+
+    # coordenada que envolve o nome (latitude acima, longitude abaixo) é da própria linha
+    around = {
+        i: next(p for c, d, p in points if c <= start <= d)
+        for i, (start, *_) in enumerate(names)
+        if any(c <= start <= d for c, d, _ in points)
+    }
+    taken = around if 2 * len(around) >= len(names) else {**max(side(True), side(False), key=lambda x: x[0])[1], **around}
+    return [(name, key, taken.get(i)) for i, (_, _, name, key) in enumerate(names)]
+
+
+def pages_of(identity, spans, pages):
+    """Páginas de cada bloco: desde o bloco anterior; PDF de uma só auditoria vai inteiro."""
+    last = defaultdict(int)
+    for document, page in pages:
+        last[document] = max(last[document], page)
+    single = defaultdict(set)
+    for unit, rows in corpus.units_of(identity.values()).items():
+        for r in rows:
+            single[r["document"]].add(unit)
+    out, seen = {}, {}
+    for block, (start, end) in sorted(spans.items(), key=lambda x: (x[0].split("#")[0], x[1])):
+        document = block.split("#")[0]
+        first = min(seen.get(document, 0) + 1, start)
+        out[block] = range(first, end + 1)
+        seen[document] = end
+        if len(single[document]) == 1:
+            out[block] = range(1, last[document] + 1)
+    return out
+
+
+def gather(sheets, numbered, towns):
+    """chave do nome -> filial, lendo só as tabelas numeradas ou as menções "Fazenda X"."""
+    farms, expected = {}, None
+    for r, page, text in sheets:
+        found = None
+        if numbered:
+            if NUMBERED.search(text):
+                expected = 1
+            if expected is None:
+                continue
+            found, expected = numbered_rows(cells(text), expected)
+            if not found:
+                continue
+        for name, key, point in read_page(text, towns, found):
+            f = farms.setdefault(key, dict(name=name, report=f"{r['pdf']} p. {page}", point=None))
+            f["point"] = f["point"] or point
+    return farms
+
+
+def listed(identity, spans, pages, towns=frozenset()):
+    """unit -> {chave do nome: filial}; guarda a primeira página e a coordenada, se houver."""
+    ranges = pages_of(identity, spans, pages)
+    out = {}
+    for unit, rows in corpus.units_of(identity.values()).items():
+        sheets = [(r, n, pages.get((r["document"], n), "")) for r in rows for n in ranges[r["block_id"]]]
+        # uma tabela numerada pode listar só a amostra auditada: fica a leitura que localiza mais
+        out[unit] = max(
+            (gather(sheets, numbered, towns) for numbered in (True, False)),
+            key=lambda farms: (sum(bool(f["point"]) for f in farms.values()), len(farms)),
+        )
+    return out
+
+
+def declared(identity, spans, pages):
+    """Número de membros que o próprio relatório informa, quando há um só valor."""
+    ranges = pages_of(identity, spans, pages)
+    out = {}
+    for unit, rows in corpus.units_of(identity.values()).items():
+        found = {
+            int(n)
+            for r in rows
+            for page in ranges[r["block_id"]]
+            for n in MEMBERS.findall(pages.get((r["document"], page), ""))
+        }
+        if len(found) == 1:
+            out[unit] = found.pop()
+    return out
+
+
+def coverage(rows, counts, audits, holders):
+    """Por auditoria: membros declarados, nomes lidos, localizados e com imóvel do CAR."""
+    by_audit = defaultdict(list)
+    for r in rows:
+        by_audit[r["unit"]].append(r)
+    return sorted(
+        (
+            dict(
+                group=holders[unit][1],
+                certificate=holders[unit][0],
+                year=year,
+                declared_members=counts.get(unit, ""),
+                names_read=len(by_audit[unit]),
+                located=sum(bool(r["coordinates"]) for r in by_audit[unit]),
+                with_car=sum(bool(r["car"]) for r in by_audit[unit]),
+            )
+            for unit, year in audits.items()
+        ),
+        key=lambda r: (r["group"], r["year"]),
+    )
+
+
+def table(units, audits, verdicts, holders, sites, parcels, distance, join_km):
+    """Uma linha por auditoria e filial citada, com o veredito do relatório que a ampara."""
+    known = defaultdict(dict)
+    for unit, farms in units.items():
+        if unit in holders:
+            for key, f in farms.items():
+                if f["point"]:
+                    known[holders[unit][0]].setdefault(key, f["point"])
+
+    def parcel_at(point):
+        near = sorted((float(distance(s["lon"], s["lat"], *point)), s["id"]) for s in sites)
+        return parcels.get(near[0][1]) if near and near[0][0] <= join_km else None
+
+    out = []
+    for unit, year in audits.items():
+        holder, group = holders[unit]
+        for key, f in units.get(unit, {}).items():
+            point, origin = f["point"], "propria"
+            if not point:
+                point = known[holder].get(key)
+                origin = "outra_auditoria" if point else "sem_coordenada"
+            found = parcel_at(point) if point else None
+            row = dict(
+                unit=unit,
+                group=group,
+                certificate=holder,
+                year=year,
+                farm=f["name"],
+                report=f["report"],
+                location=origin,
+                coordinates=f"{point[1]:.4f}, {point[0]:.4f}" if point else "",
+                car=found["code"] if found else "",
+            )
+            for criterion, rule in car.RULES.items():
+                label = criterion.replace(".", "_")
+                value = car.signal(rule, year, [found]) if found else None
+                row[f"verdict_{label}"] = verdicts.get((unit, criterion), ("",))[0]
+                row[f"satellite_{label}"] = "" if value is None else value
+            out.append(row)
+    return sorted(out, key=lambda r: (r["group"], r["year"], r["farm"]))
+
+
+def build(edition, source, identity, sites, parcels, distance, join_km, towns):
+    with (edition / "full_review/versions.csv").open(encoding="utf-8-sig", newline="") as f:
+        spans = {r["block_id"]: (int(r["start"]), int(r["end"])) for r in csv.DictReader(f)}
+    pages = {}
+    with (source / "pages.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            pages[r["document_id"], r["page_number"]] = r["text"]
+    audits, verdicts, holders = car.corpus_verdicts(edition)
+    units = listed(identity, spans, pages, towns)
+    rows = table(units, audits, verdicts, holders, sites, parcels, distance, join_km)
+    return rows, coverage(rows, declared(identity, spans, pages), audits, holders)
