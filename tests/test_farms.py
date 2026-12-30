@@ -83,6 +83,15 @@ class FarmTests(unittest.TestCase):
         self.assertEqual(fetch_national.boa_offset({"s2:processing_baseline": "05.00"}), -1000)
         self.assertEqual(fetch_national.boa_offset({"earthsearch:boa_offset_applied": True}), 0)
 
+    def test_ndvi_resumes_only_missing_season(self):
+        sites = [{"lon": -55.0, "lat": -12.0}]
+        key = farms.site_key(-55.0, -12.0)
+        all_jobs = fetch_national.ndvi_jobs(sites, [])
+        self.assertEqual(len(all_jobs), len(fetch_national.NDVI_YEARS) * len(fetch_national.SEASONS))
+        year, season = all_jobs[0][1:]
+        left = fetch_national.ndvi_jobs(sites, [{"site": key, "year": str(year), "season": season}])
+        self.assertEqual(left, all_jobs[1:])
+
 
 if __name__ == "__main__":
     unittest.main()
