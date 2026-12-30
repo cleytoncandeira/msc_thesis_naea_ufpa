@@ -191,7 +191,7 @@ def corpus_verdicts(edition):
     verdicts = {
         (r["unit"], r["criterion"]): (r["status"], r["sources"], r["reason"], r["passage"])
         for r in _rows(folder / "matrix.csv")
-        if r["criterion"] in RULES and r["unit"] in audits
+        if (r["criterion"] in RULES or r["criterion"] == "5.1") and r["unit"] in audits
     }
     holders = {
         r["unit"]: (r["holder"], r["name"]) for r in _rows(folder / "audits.csv") if r["unit"] in audits

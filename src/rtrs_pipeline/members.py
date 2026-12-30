@@ -267,6 +267,7 @@ def table(units, audits, verdicts, holders, sites, parcels, distance, join_km):
                 key=key,
                 site=near_site(point) if point else None,
             )
+            row["verdict_5_1"] = verdicts.get((unit, "5.1"), ("",))[0]
             for criterion, rule in car.RULES.items():
                 label = criterion.replace(".", "_")
                 value = car.signal(rule, year, [found]) if found else None

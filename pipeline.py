@@ -125,6 +125,11 @@ def main():
         help="Baixar malha municipal, PRODES e NDVI dos locais auditados (usa internet)",
     )
     src.add_argument(
+        "--fetch-water",
+        action="store_true",
+        help="Baixar do Sentinel-2 a água visível no raio dos locais auditados (usa internet)",
+    )
+    src.add_argument(
         "--corpus",
         action="store_true",
         help="Analisar o acervo inteiro, com identidade resolvida por regra",
@@ -228,6 +233,11 @@ def main():
         from rtrs_pipeline import fetch_national
 
         print(fetch_national.run(dest, latest_edition(dest), args.source))
+        return
+    if args.fetch_water:
+        from rtrs_pipeline import water
+
+        print(water.run(dest, latest_edition(dest), args.source))
         return
     if args.corpus:
         from rtrs_pipeline import corpus

@@ -356,6 +356,10 @@ por nome; a visão por auditoria continua disponível.
 
 `Analise_filiais.html` e `filiais_imoveis.csv` analisam um imóvel do CAR por linha: confere a área do CAR com a
 escrita no relatório e separa desmatamento e fogo em antes, durante e depois das auditorias.
+
+`atualizar_agua.bat` baixa do Sentinel-2 a água visível num raio de 5 km de cada local e gera
+`Analise_agua.html`. São índices ópticos (turbidez e clorofila) em rios e reservatórios largos, sem
+calibração de campo: não medem agrotóxico, nutriente, coliforme nem água subterrânea.
 Compara, por auditoria, o veredito dos critérios 4.4 (conversão de áreas naturais) e 4.2 (fogo)
 com o PRODES e os focos de calor dentro do imóvel do CAR que contém a coordenada citada.
 O CAR é o atual do SICAR, não o do ano auditado. Divergência não é prova de infração.

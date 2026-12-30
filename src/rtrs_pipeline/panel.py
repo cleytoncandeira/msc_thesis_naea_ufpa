@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import branches, car, farms, geodata, municipal, satellite
+from . import branches, car, farms, geodata, municipal, satellite, water
 from .integrity import digest, latest, require
 
 CONFRONT = Path(__file__).with_name("confronto.html")
@@ -22,6 +22,7 @@ COLUMNS = dict(
     verdict_4_4="veredito_4_4_desmatamento",
     satellite_4_4="ha_desmatados",
     verdict_4_2="veredito_4_2_fogo",
+    verdict_5_1="veredito_5_1_agua",
     satellite_4_2="focos_de_calor",
     declared_members="membros_declarados",
     names_read="nomes_lidos",
@@ -178,6 +179,9 @@ def build(dest, edition, source):
         if analysis["items"]:
             write_csv(temp / "filiais_imoveis.csv", branches.table(analysis))
             (temp / "Analise_filiais.html").write_text(branches.page(analysis), encoding="utf-8")
+        water.report(
+            dest / "territory_sources/national", raw, farm["sites"], farms.distance, farms.JOIN_KM, temp
+        )
         if coverage:
             write_csv(temp / "filiais_cobertura.csv", coverage)
         if per_property:
