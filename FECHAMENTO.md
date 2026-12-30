@@ -101,7 +101,9 @@ da versão 3.1 (69 de 147) que nos da 4.0 (9 de 78).
 
 ## Resultado 2: declaração x satélite
 
-Só os casos em que o relatório declara que não houve. "Com sinal" é motivo para conferir.
+Só os casos em que o relatório declara que não houve. No desmatamento isso inclui os que reconhecem
+abertura apenas anterior a junho de 2016, por isso são 183 auditorias e não 158 (27 delas sem
+coordenada, restando 156). "Com sinal" é motivo para conferir.
 
 | Unidade de análise | Desmatamento | Fogo |
 |---|---:|---:|
