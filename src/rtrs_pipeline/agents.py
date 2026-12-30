@@ -12,6 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
 
+from . import local_team
 from .domain import codes
 from .storage import read, write
 from .synthesis import digest, require
@@ -333,7 +334,7 @@ def investigate(paths, reason):
 
 
 def version_id():
-    return key([digest(Path(__file__)), codes])
+    return key([digest(Path(__file__)), digest(Path(local_team.__file__)), codes])
 
 
 def current(root):
@@ -379,6 +380,17 @@ def run(root):
             "escopos",
             hashes["trace.csv"],
             lambda: research(paths),
+        )
+        matches = (
+            send(
+                "pesquisa",
+                "exploração",
+                "analogias locais",
+                hashes["trace.csv"],
+                lambda: local_team.neighbors(paths["trace.csv"]),
+            )
+            if r["pages"]
+            else []
         )
         x = send(
             "coordenação",
@@ -432,6 +444,8 @@ def run(root):
         inputs=hashes,
         validation=v,
         research=r,
+        analogies=matches,
+        execution=dict(local_jobs=len(bus.log), remote_jobs=0),
         exploration={k: z for k, z in x.items() if k != "sets"},
         inference=i,
         review=q,
@@ -484,9 +498,31 @@ def run(root):
                 edition=stamp,
                 reused=sum(m["cached"] for m in bus.log),
                 jobs=len(bus.log),
+                local_executed=sum(not m["cached"] for m in bus.log),
+                remote_executed=0,
                 model_calls=0,
                 ms=sum(m["ms"] for m in bus.log),
             )
         )
     )
     return out
+
+
+def consult(root, folder, budget):
+    report = current(root)
+    require(
+        report
+        and (folder / "report.json").read_text(encoding="utf8") == encode(report),
+        "edição divergente",
+    )
+    paths, _ = inputs(root)
+    require(
+        digest(paths["trace.csv"]) == report["inputs"]["trace.csv"], "fontes alteradas"
+    )
+    result = local_team.second_opinion(
+        root / "agents" / "opinions", paths["trace.csv"], report["analogies"], budget
+    )
+    path = folder / ("opinion-" + key(result)[:16] + ".json")
+    path.write_text(encode(result), encoding="utf8")
+    print(encode({k: v for k, v in result.items() if k != "results"}))
+    print(path)

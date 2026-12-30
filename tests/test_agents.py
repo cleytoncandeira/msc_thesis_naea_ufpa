@@ -111,3 +111,80 @@ class TeamTests(unittest.TestCase):
 
     def test_no_denominator(self):
         self.assertIsNone(a.inference(dict(states={"NA": 1}, positions=1))["score"])
+
+    def test_local_retrieval(self):
+        rows = []
+        for k, (pdf, scope, ind) in enumerate(
+            [
+                ("x", "unknown", "1"),
+                ("x", "group", "1"),
+                ("y", "group", "2"),
+                ("z", "custody", "1"),
+            ]
+        ):
+            rows.append(
+                dict(
+                    pdf=pdf,
+                    scope=scope,
+                    indicators=ind,
+                    finding="ausência de registros escolares",
+                    event_id=str(k),
+                    source_id=str(k),
+                    page="3",
+                )
+            )
+        f = self.root / "trace.csv"
+        a.write(f, rows, list(rows[0]))
+        hits = a.local_team.neighbors(f)
+        self.assertEqual([r["pdf"] for r in hits[0]["matches"]], ["z"])
+
+    def test_local_budget(self):
+        from unittest.mock import patch
+
+        mod = a.local_team
+        rows = [dict(source_id=str(i), finding=str(i) * 700) for i in range(4)]
+        links = [
+            dict(source=str(i), matches=[dict(source=str(i + 2))]) for i in range(2)
+        ]
+        f = self.root / "trace.csv"
+        a.write(f, rows, list(rows[0]))
+        with (
+            patch.object(mod, "local_digest", return_value="abc"),
+            patch.object(mod, "compare", return_value="incerto") as model,
+        ):
+            first = mod.second_opinion(self.root, f, links, 1)
+            self.assertEqual(first["pending"], 1)
+            self.assertEqual(len(model.call_args.args[0]["A"]), 600)
+            again = mod.second_opinion(self.root, f, links, 1)
+            self.assertEqual(again["pending"], 0)
+            self.assertEqual(again["reused"], 1)
+            self.assertEqual(model.call_count, 2)
+        with patch.object(mod, "api", side_effect=TimeoutError):
+            self.assertEqual(mod.second_opinion(self.root, f, links, 1)["requests"], 0)
+
+    def test_refuse_cloud_or_invalid(self):
+        from unittest.mock import patch
+
+        mod = a.local_team
+        with patch.object(
+            mod,
+            "api",
+            return_value={
+                "models": [
+                    {
+                        "name": mod.MODEL,
+                        "details": {"format": "gguf"},
+                        "remote_host": "host",
+                    }
+                ]
+            },
+        ):
+            with self.assertRaises(RuntimeError):
+                mod.local_digest()
+        with patch.object(
+            mod,
+            "api",
+            return_value={"done": True, "message": {"content": '{"tema":"NC"}'}},
+        ):
+            with self.assertRaises(ValueError):
+                mod.compare({})

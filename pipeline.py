@@ -143,7 +143,15 @@ def main():
         type=Path,
         help="Referência externa da amostra cega da síntese",
     )
+    parser.add_argument(
+        "--local-pairs",
+        type=int,
+        default=0,
+        help="Com --agents, limite de comparações novas via Qwen3 8B local",
+    )
     args = parser.parse_args()
+    if args.local_pairs < 0 or (args.local_pairs and not args.agents):
+        parser.error("--local-pairs exige --agents e valor não negativo")
     if args.adjudication and not args.synthesis:
         parser.error("--adjudication exige --synthesis")
     if args.review_timeout <= 0:
@@ -162,7 +170,7 @@ def main():
     if args.agents:
         from rtrs_pipeline.runner import agents
 
-        print(agents(dest / (dest / "LATEST").read_text().strip()))
+        print(agents(dest / (dest / "LATEST").read_text().strip(), args.local_pairs))
         return
     if args.landscape:
         from rtrs_pipeline.runner import landscape

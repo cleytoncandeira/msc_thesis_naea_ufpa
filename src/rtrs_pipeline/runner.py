@@ -254,7 +254,10 @@ def landscape(root):
     return observatory(root)
 
 
-def agents(root):
-    from .agents import run
+def agents(root, budget=0):
+    from .agents import consult, run
 
-    return run(root)
+    folder = run(root)
+    if budget:
+        consult(root, folder, budget)
+    return folder
