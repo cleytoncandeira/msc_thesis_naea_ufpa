@@ -86,7 +86,7 @@ def crossing(rows, parcels):
             if value == "" or key in seen:
                 continue
             seen.add(key)
-            out[criterion, r[f"verdict_{label}"] or "SE", value > 0] += 1
+            out[criterion, r[f"verdict_{label}"] or "nao_declara", value >= (MIN_HA if criterion == "4.4" else 1)] += 1
     return out
 
 
@@ -175,7 +175,12 @@ def html(headers, rows):
     return f'<div class="scroll"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
 
 
-VERDICTS = (("C", "Conforme"), ("NC", "Não conforme"), ("NA", "Não se aplica"), ("SE", "Não lido"))
+VERDICTS = (
+    ("nega", "Declara que não houve"),
+    ("afirma", "Só afirma conformidade ou proibição"),
+    ("reconhece", "Reconhece ou registra não conformidade"),
+    ("nao_declara", "Não diz"),
+)
 
 
 def cross_table(result, criterion):
@@ -184,7 +189,7 @@ def cross_table(result, criterion):
         yes, no = result["crossing"][criterion, code, True], result["crossing"][criterion, code, False]
         if yes + no:
             rows.append((label, br(yes), br(no), f"{br(100 * yes / (yes + no))}%"))
-    return html(("Veredito do relatório da matriz", "Com sinal", "Sem sinal", "% com sinal"), rows)
+    return html(("O que o relatório da matriz diz", "Com sinal", "Sem sinal", "% com sinal"), rows)
 
 
 def group_table(result):

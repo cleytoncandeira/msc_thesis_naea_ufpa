@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import branches, car, farms, geodata, municipal, satellite, water
+from . import branches, car, declarations, farms, geodata, municipal, satellite, study, water
 from .integrity import digest, latest, require
 
 CONFRONT = Path(__file__).with_name("confronto.html")
@@ -19,9 +19,9 @@ COLUMNS = dict(
     report="relatorio",
     location="localizacao",
     coordinates="coordenada",
-    verdict_4_4="veredito_4_4_desmatamento",
+    verdict_4_4="relatorio_sobre_desmatamento",
     satellite_4_4="ha_desmatados",
-    verdict_4_2="veredito_4_2_fogo",
+    verdict_4_2="relatorio_sobre_fogo",
     verdict_5_1="veredito_5_1_agua",
     satellite_4_2="focos_de_calor",
     declared_members="membros_declarados",
@@ -29,6 +29,7 @@ COLUMNS = dict(
     located="localizadas",
     with_car="com_car",
     area_check="area_confere",
+    reason="motivo_da_perda",
 )
 TEMPLATE = Path(__file__).with_name("panel.html")
 SEED, DRAWS = 42, 4000
@@ -149,6 +150,8 @@ def build(dest, edition, source):
     ]
     # A comparação com o CAR tem página própria e leve; o painel só aponta para ela.
     farm = data["farms"]
+    audit_rows = farm["confront"]
+    folder = edition / "corpus" / (edition / "corpus/LATEST").read_text(encoding="utf-8").strip()
     # Nomes de fazendas e grupos ficam só nos CSV, fora da página.
     raw = farm.pop("members")
     listed = [{COLUMNS.get(k, k): v for k, v in r.items() if k != "unit"} for r in raw]
@@ -184,6 +187,15 @@ def build(dest, edition, source):
         )
         if coverage:
             write_csv(temp / "filiais_cobertura.csv", coverage)
+        study.report(
+            temp,
+            json.loads((folder / "summary.json").read_text(encoding="utf-8")),
+            declarations.read(folder, declarations.pages(source)),
+            audit_rows,
+            raw,
+            confront["parcels"],
+            dest / "validacao",
+        )
         if per_property:
             write_csv(temp / "confronto_imoveis.csv", per_property)
         light = json.dumps(confront, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")

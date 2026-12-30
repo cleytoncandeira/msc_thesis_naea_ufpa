@@ -289,9 +289,9 @@ def parcel(cache, site, polys, covered, fires):
     )
 
 
-def confrontation(edition, keys, parcels):
+def confrontation(edition, source, keys, parcels):
     """Auditorias sem coordenada própria usam as fazendas do mesmo certificado, com essa marca."""
-    audits, verdicts, holders = car.corpus_verdicts(edition)
+    audits, verdicts, holders = car.corpus_verdicts(edition, source)
     sites_of, holder_sites = defaultdict(set), defaultdict(set)
     for site, units in keys.items():
         for holder, year, when, version in units:
@@ -372,7 +372,7 @@ def build(dest, edition, source):
         sites=sites,
         certified=certified,
         parcels=parcels,
-        confront=confrontation(edition, keys, parcels),
+        confront=confrontation(edition, source, keys, parcels),
         rules=car.RULES,
         car_queried=sum(car.path_for(cache / "national", site_key(s["lon"], s["lat"])).is_file() for s in sites),
         polygons=polygons,

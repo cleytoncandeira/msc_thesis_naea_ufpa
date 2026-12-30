@@ -46,20 +46,21 @@ const num=(v,d=0)=>v==null?'—':Number(v).toLocaleString('pt-BR',{minimumFracti
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const Q={
  '4.4':{ask:'Houve desmatamento no imóvel?',sub:'Critério 4.4 · desmatamento medido pelo PRODES/INPE desde 2017',yes:'com desmatamento',no:'sem desmatamento',what:'ha desmatados',dec:1},
- '4.2':{ask:'Houve fogo no imóvel?',sub:'Critério 4.2 · focos de calor do INPE no ano da auditoria e no anterior',yes:'com focos de calor',no:'sem focos de calor',what:'focos de calor',dec:0}};
-const VERDICT={C:'o programa leu “conforme”',NC:'o programa leu “não conforme”',SE:'o programa não conseguiu ler o veredito'};
+ '4.2':{ask:'Houve fogo no imóvel?',sub:'Queima (indicador 4.2.1) · focos de calor do INPE no ano da auditoria e no anterior',yes:'com focos de calor',no:'sem focos de calor',what:'focos de calor',dec:0}};
+const VERDICT={nega:'o texto declara que não houve',afirma:'o texto só afirma conformidade ou proibição, sem dizer o que foi visto',reconhece:'o texto reconhece o problema ou registra não conformidade',nao_declara:'o texto não diz se houve'};
 const GROUPS=[
- ['olhar','SE','sinal','Para conferir primeiro','Há sinal no satélite e o veredito ainda não foi lido'],
- ['nc','NC','sinal','Os dois apontam problema','Relatório marca não conformidade e há sinal'],
- ['c','C','sinal','Possível divergência','Relatório marca conforme e há sinal'],
+ ['olhar','nega','sinal','Para conferir primeiro','O relatório declara que não houve e há sinal no satélite'],
+ ['afirma','afirma','sinal','Só conformidade, com sinal','O relatório afirma cumprir sem descrever o que viu e há sinal'],
+ ['nc','reconhece','sinal','Os dois apontam problema','O relatório reconhece e há sinal'],
+ ['nd','nao_declara','sinal','Relatório calado, com sinal','O texto não diz se houve e há sinal'],
  ['resto',null,'sem_sinal','Sem sinal no satélite','Nada foi detectado dentro do imóvel'],
  ['falta',null,'sem_imovel','Ainda sem imóvel','Há coordenada, mas o CAR não foi consultado ou não tem imóvel no ponto']];
 const S={q:'4.4',g:'olhar',i:0,p:null,own:false,u:D.members.length?'fil':'aud',grp:'',find:''};
 const LIMIT=200,fil=()=>S.u==='fil';
 const NAMES=[...new Set(D.members.map(c=>c.group))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 GROUPS.push(['semcoord',null,'sem_coordenada','Sem coordenada','O relatório cita a fazenda, mas não informa a posição']);
-let marks={};try{marks=JSON.parse(localStorage.getItem('confronto')||'{}')}catch(e){}
-const save=()=>{try{localStorage.setItem('confronto',JSON.stringify(marks))}catch(e){}};
+let marks={};try{marks=JSON.parse(localStorage.getItem('confronto2')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('confronto2',JSON.stringify(marks))}catch(e){}};
 const short=t=>{const m=t.split(', ');return m.length>2?`${m[0]} e mais ${m.length-1} municípios`:t};
 const pool=()=>fil()?D.members:D.cases;
 const scope=()=>pool().filter(c=>c.criterion===S.q&&(!S.own||c.location!=='emprestada')&&(!fil()||!S.grp||c.group===S.grp));
@@ -110,8 +111,8 @@ function detail(c){
   <dl style="margin-top:14px"><dt>CAR</dt><dd>${esc(p.code)}</dd><dt>Área</dt><dd>${num(p.mapped_ha)} ha</dd><dt>Criado em</dt><dd>${esc(p.created.split('-').reverse().join('/'))}</dd></dl></div></div>
   <p style="margin:18px 0 0"><b>O que o relatório escreveu</b> <span class="muted">${esc(c.sources)}</span></p>
   <blockquote>${esc(c.passage)||'O programa não separou nenhum trecho. Abra o PDF.'}</blockquote>
-  <p style="margin:14px 0 0"><b>Lendo o trecho, o que o auditor concluiu?</b></p>
-  <div class="choice">${[['C','Conforme'],['NC','Não conforme'],['NA','Não se aplica'],['nao_conclui','Não dá para saber']].map(([k,l])=>`<button data-mark="${k}" aria-pressed="${m.v===k}">${l}</button>`).join('')}</div>
+  <p style="margin:14px 0 0"><b>Lendo o trecho, o que o relatório diz?</b></p>
+  <div class="choice">${[['nega','Declara que não houve'],['afirma','Só afirma conformidade ou proibição'],['reconhece','Reconhece ou não conforme'],['nao_declara','Não diz']].map(([k,l])=>`<button data-mark="${k}" aria-pressed="${m.v===k}">${l}</button>`).join('')}</div>
   <textarea id="note" placeholder="Observação (opcional)">${esc(m.obs)}</textarea></div>`;
 }
 function render(){
@@ -120,7 +121,7 @@ function render(){
   S.i=Math.min(S.i,Math.max(list.length-1,0));
   const marked=Object.values(marks).filter(m=>m.v).length;
   $('#main').innerHTML=`<h2 style="margin-top:0"><b>1</b>Escolha o que comparar e a pergunta</h2>
-  <div class="two" style="margin-bottom:12px"><button data-u="fil" aria-pressed="${fil()}"><strong>Filial por filial</strong><br><small>Cada fazenda citada, com o veredito do relatório da matriz</small></button><button data-u="aud" aria-pressed="${!fil()}"><strong>Auditoria por auditoria</strong><br><small>Só as fazendas com coordenada, somadas por auditoria</small></button></div>
+  <div class="two" style="margin-bottom:12px"><button data-u="fil" aria-pressed="${fil()}"><strong>Filial por filial</strong><br><small>Cada fazenda citada, com o que diz o relatório da matriz</small></button><button data-u="aud" aria-pressed="${!fil()}"><strong>Auditoria por auditoria</strong><br><small>Só as fazendas com coordenada, somadas por auditoria</small></button></div>
   <div class="two">${Object.entries(Q).map(([k,x])=>`<button data-q="${k}" aria-pressed="${k===S.q}"><strong>${x.ask}</strong><br><small>${x.sub}</small></button>`).join('')}</div>
   <h2><b>2</b>Veja o resumo</h2>
   ${fil()?`<p><label>Grupo <select id="grp"><option value="">Todos os grupos (${NAMES.length})</option>${NAMES.map(n=>`<option${n===S.grp?' selected':''}>${esc(n)}</option>`).join('')}</select></label></p>`:''}

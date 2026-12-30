@@ -10,7 +10,7 @@ import json
 
 import numpy as np
 
-from . import geodata
+from . import declarations, geodata
 from .integrity import require
 
 WFS = "https://geoserver.car.gov.br/geoserver/sicar/ows"
@@ -97,14 +97,14 @@ def signal(rule, year, parcels):
 def confront(audits, verdicts, sites_of, parcels, borrowed=frozenset()):
     """Uma linha por auditoria e critério testável.
 
-    audits: unit -> ano; verdicts: (unit, critério) -> (C/NC/SE, fontes, motivo, trecho);
+    audits: unit -> ano; verdicts: (unit, critério) -> (declaração, fontes, motivo, trecho);
     sites_of: unit -> ids dos locais citados; parcels: id do local -> imóvel.
     borrowed: auditorias sem coordenada própria, com os locais de outra do mesmo certificado.
     """
     out = []
     for (unit, criterion), (status, sources, reason, passage) in sorted(verdicts.items()):
         rule = RULES.get(criterion)
-        if rule is None or status not in ("C", "NC", "SE") or unit not in sites_of:
+        if rule is None or status not in declarations.STANCES or unit not in sites_of:
             continue
         year = audits[unit]
         found = {parcels[s]["code"]: parcels[s] for s in sites_of[unit] if s in parcels}
@@ -179,7 +179,7 @@ def page_data(rows, parcels, sites):
     return dict(cases=cases, parcels={p["code"]: p for p in parcels.values()})
 
 
-def corpus_verdicts(edition):
+def corpus_verdicts(edition, source):
     stamp = (edition / "corpus/LATEST").read_text(encoding="utf-8").strip()
     folder = edition / "corpus" / stamp
     audits = {
@@ -191,8 +191,11 @@ def corpus_verdicts(edition):
     verdicts = {
         (r["unit"], r["criterion"]): (r["status"], r["sources"], r["reason"], r["passage"])
         for r in _rows(folder / "matrix.csv")
-        if (r["criterion"] in RULES or r["criterion"] == "5.1") and r["unit"] in audits
+        if r["criterion"] == "5.1" and r["unit"] in audits
     }
+    # Para desmatamento e fogo vale o que o texto declara, não se o critério ficou demonstrado.
+    for r in declarations.read(folder, declarations.pages(source)):
+        verdicts[r["unit"], r["criterion"]] = (r["stance"], r["sources"], r["label"], r["text"])
     holders = {
         r["unit"]: (r["holder"], r["name"]) for r in _rows(folder / "audits.csv") if r["unit"] in audits
     }

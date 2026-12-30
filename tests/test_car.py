@@ -24,7 +24,7 @@ class Car(unittest.TestCase):
         parcel = dict(code="X", prodes={2016: 50, 2018: 10, 2023: 80}, fires={2019: 1, 2021: 3})
         rows = car.confront(
             {"u": 2020},
-            {("u", "4.4"): ("C", "a.pdf", "r", "t"), ("u", "4.2"): ("C", "a.pdf", "r", "t")},
+            {("u", "4.4"): ("nega", "a.pdf", "r", "t"), ("u", "4.2"): ("nega", "a.pdf", "r", "t")},
             {"u": {"L1"}},
             {"L1": parcel},
         )
@@ -32,7 +32,7 @@ class Car(unittest.TestCase):
         self.assertEqual(got, {"4.4": (10, "sinal"), "4.2": (1, "sinal")})
 
     def test_without_property_nothing_is_concluded(self):
-        rows = car.confront({"u": 2020}, {("u", "4.4"): ("C", "", "", "")}, {"u": {"L1"}}, {})
+        rows = car.confront({"u": 2020}, {("u", "4.4"): ("nega", "", "", "")}, {"u": {"L1"}}, {})
         self.assertEqual(rows[0]["evidence"], "sem_imovel")
 
 

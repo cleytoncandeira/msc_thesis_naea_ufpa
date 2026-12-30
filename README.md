@@ -348,7 +348,7 @@ em cada imóvel, com o satélite daquele imóvel. Isso é atribuição do certif
 de campo, porque o certificador visita uma amostra das fazendas. Auditoria sem coordenada própria
 usa os imóveis de outra auditoria do mesmo certificado e fica marcada como `emprestada`.
 
-`filiais.csv` lista as fazendas pelo nome, como escritas nas tabelas de unidades, com o veredito do
+`filiais.csv` lista as fazendas pelo nome, como escritas nas tabelas de unidades, com o que diz o
 relatório que ampara cada uma; `filiais_cobertura.csv` compara, por auditoria, os membros que o
 relatório declara com os nomes lidos e localizados. A leitura dos nomes é automática e incompleta:
 confira no PDF antes de citar. O `Confronto.html` abre na visão por filial, com filtro por grupo e busca
@@ -360,8 +360,16 @@ escrita no relatório e separa desmatamento e fogo em antes, durante e depois da
 `atualizar_agua.bat` baixa do Sentinel-2 a água visível num raio de 5 km de cada local e gera
 `Analise_agua.html`. São índices ópticos (turbidez e clorofila) em rios e reservatórios largos, sem
 calibração de campo: não medem agrotóxico, nutriente, coliforme nem água subterrânea.
-Compara, por auditoria, o veredito dos critérios 4.4 (conversão de áreas naturais) e 4.2 (fogo)
-com o PRODES e os focos de calor dentro do imóvel do CAR que contém a coordenada citada.
-O CAR é o atual do SICAR, não o do ano auditado. Divergência não é prova de infração.
-SE indica que a leitura automática não confirmou o veredito: o `confronto.csv` da pasta do painel
-traz o trecho e uma coluna em branco para a conclusão do auditor, a preencher por uma pessoa.
+Para desmatamento (critério 4.4) e fogo (indicador 4.2.1) compara o que o relatório **declara**
+(`declarations.py`) com o PRODES (≥ 6,25 ha desde 2017) e os focos de calor dentro do imóvel do CAR
+que contém a coordenada citada. Isso é diferente da classe C/NC/SE da matriz, que mede se o critério
+inteiro ficou demonstrado. O CAR é o atual do SICAR, não o do ano auditado. Divergência não é prova
+de infração.
+
+## Fechamento do estudo
+
+[FECHAMENTO.md](FECHAMENTO.md) reúne pergunta, funis, critérios, resultados e limites. A pasta do
+painel traz as tabelas correspondentes (`estudo_*.csv`, `declaracoes.csv`) e as planilhas de
+validação humana (`validacao_*.csv`, `validacao_instrucoes.txt`). As planilhas preenchidas vão em
+`outputs/observatorio/validacao/leitor_NOME.csv`; rode `python pipeline.py --panel` e a concordância
+sai em `concordancia.csv`.

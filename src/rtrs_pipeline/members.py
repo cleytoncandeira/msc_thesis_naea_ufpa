@@ -28,7 +28,12 @@ NOT_NAMES = set(
 NEAR = 220
 # tabela numerada: "# | Nome da Fazenda | Produtor | ...", em que o nome dispensa a palavra "Fazenda"
 NUMBERED = re.compile(r"(?:#|\bN[º°])\s+Nome\s+da\s+Fazenda")
-ROW = re.compile(r"(?:^|\| )0?(\d{1,3})(?: \| | )((?=[A-ZÀ-Ý]|s[ãa]o )[^|]{2,60}?)(?= \||$)")
+ROW = re.compile(r"(?:^|\| )0?(\d{1,3})\.?(?: \| | )((?=[A-ZÀ-Ý]|s[ãa]o )[^|]{2,60}?)(?= \||$)")
+SECTION = re.compile(
+    r"(?:organismo|organizacao|escopo|controle|manutencao|cadeia de|processo|resultados|procedimentos|"
+    r"consentimento|registros|decisao|dados|nome da organizacao|resumo|gerente|padrao|tipo de)\b"
+)
+UNNAMED = "Sem nome lido · posição"
 PREFIX = re.compile(r"^(?:fazendas?|faz\.?|sitio|estancia|granja)\s+")
 MEMBERS = re.compile(r"(?i)n[úu]mero\s+de\s+(?:membros|fazendas)[^\d]{0,60}?(\d{1,3})(?!\d)")
 BROKEN = {"santa", "santo", "sao", "nossa", "nossa senhora", "nova", "boa"}
@@ -86,8 +91,10 @@ def numbered_rows(line, expected):
     for m in ROW.finditer(line):
         if int(m[1]) == expected:
             key = PREFIX.sub("", norm(m[2]))
-            rows.append((m.start(2), m.end(2), PREFIX.sub("", m[2]) if m[2].islower() else m[2], key))
             expected += 1
+            # sumários e seções numeradas do relatório não são filiais
+            if not SECTION.match(key):
+                rows.append((m.start(2), m.end(2), PREFIX.sub("", m[2]) if m[2].islower() else m[2], key))
     return rows, expected
 
 
@@ -179,8 +186,23 @@ def gather(sheets, numbered, towns):
     return farms
 
 
+def unnamed(sheets):
+    """Sem nenhum nome lido, cada posição citada nas páginas conta como uma unidade."""
+    out = {}
+    for r, page, text in sheets:
+        for x, y, *_ in coordinates.parse(cells(text), municipal.BRAZIL, loose=True):
+            out.setdefault(
+                f"@{x:.3f},{y:.3f}",
+                dict(name=f"{UNNAMED} {len(out) + 1}", report=f"{r['pdf']} p. {page}", point=(round(x, 4), round(y, 4)), areas=set()),
+            )
+    return out
+
+
 def listed(identity, spans, pages, towns=frozenset()):
-    """unit -> {chave do nome: filial}; guarda a primeira página e a coordenada, se houver."""
+    """unit -> {chave do nome: filial}; guarda a primeira página e a coordenada, se houver.
+
+    Sem nome lido valem, nesta ordem, as posições citadas e o próprio titular quando é uma fazenda.
+    """
     ranges = pages_of(identity, spans, pages)
     out = {}
     for unit, rows in corpus.units_of(identity.values()).items():
@@ -189,7 +211,11 @@ def listed(identity, spans, pages, towns=frozenset()):
         out[unit] = max(
             (gather(sheets, numbered, towns) for numbered in (True, False)),
             key=lambda farms: (sum(bool(f["point"]) for f in farms.values()), len(farms)),
-        )
+        ) or unnamed(sheets)
+        holder = PREFIX.sub("", norm(rows[0]["name"]))
+        if not out[unit] and norm(rows[0]["name"]).startswith("fazenda ") and sheets:
+            r, page, _ = sheets[0]
+            out[unit] = {holder: dict(name=rows[0]["name"], report=f"{r['pdf']} p. {page}", point=None, areas=set())}
     return out
 
 
@@ -209,6 +235,17 @@ def declared(identity, spans, pages):
     return out
 
 
+def reason(rows):
+    """Onde a auditoria saiu do funil; vazio quando ao menos uma filial tem imóvel."""
+    if not rows:
+        return "lista de unidades não identificada no relatório"
+    if not any(r["coordinates"] for r in rows):
+        return "filiais sem coordenada no relatório"
+    if not any(r["car"] for r in rows):
+        return "sem imóvel do CAR nas coordenadas"
+    return ""
+
+
 def coverage(rows, counts, audits, holders):
     """Por auditoria: membros declarados, nomes lidos, localizados e com imóvel do CAR."""
     by_audit = defaultdict(list)
@@ -224,6 +261,7 @@ def coverage(rows, counts, audits, holders):
                 names_read=len(by_audit[unit]),
                 located=sum(bool(r["coordinates"]) for r in by_audit[unit]),
                 with_car=sum(bool(r["car"]) for r in by_audit[unit]),
+                reason=reason(by_audit[unit]),
             )
             for unit, year in audits.items()
         ),
@@ -292,7 +330,7 @@ def cases(rows, verdicts, sites):
             elif value == "":
                 evidence = "sem_imovel"
             else:
-                evidence = "sinal" if value > 0 else "sem_sinal"
+                evidence = "sinal" if value >= car.RULES[criterion]["min"] else "sem_sinal"
             out.append(
                 dict(
                     id=f"filial|{criterion}|{r['unit']}|{r['key']}",
@@ -300,7 +338,7 @@ def cases(rows, verdicts, sites):
                     group=r["group"],
                     criterion=criterion,
                     year=r["year"],
-                    status=r[f"verdict_{label}"] or "SE",
+                    status=r[f"verdict_{label}"] or "nao_declara",
                     location="emprestada" if r["location"] == "outra_auditoria" else "propria",
                     evidence=evidence,
                     value=value or 0,
@@ -323,7 +361,7 @@ def build(edition, source, identity, sites, parcels, distance, join_km, towns):
         for line in f:
             r = json.loads(line)
             pages[r["document_id"], r["page_number"]] = r["text"]
-    audits, verdicts, holders = car.corpus_verdicts(edition)
+    audits, verdicts, holders = car.corpus_verdicts(edition, source)
     units = listed(identity, spans, pages, towns)
     rows = table(units, audits, verdicts, holders, sites, parcels, distance, join_km)
     covered = coverage(rows, declared(identity, spans, pages), audits, holders)
