@@ -15,9 +15,9 @@ class Car(unittest.TestCase):
 
     def test_cancelled_registration_is_ignored(self):
         ring = [[[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]]
-        doc = dict(features=[feature("CA", 900, ring), feature("AT", 100, ring), feature("PE", 300, ring)])
+        doc = dict(features=[feature("CA", 10, ring), feature("PE", 50, ring), feature("AT", 300, ring), feature("AT", 900, ring)])
         (props, _), n = car.choose(doc, 2, 2)
-        self.assertEqual((props["area"], n), (300, 2))
+        self.assertEqual((props["area"], n), (300, 3))
         self.assertEqual(car.choose(doc, 9, 9), (None, 0))
 
     def test_confrontation_uses_only_the_window_of_the_rule(self):

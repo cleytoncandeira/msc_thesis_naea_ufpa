@@ -32,6 +32,7 @@ PAGE_LIMIT = 40  # subdivisões máximas de um recorte
 TRIES = 3
 BUSY_TRIES = 8
 NDVI_WORKERS = 24
+OFFLINE_LIMIT = 12
 # Sem isto o GDAL lista o diretório e pede o arquivo em vários pedaços a cada abertura.
 GDAL_ENV = dict(
     GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
@@ -334,17 +335,27 @@ def fetch_car(folder, sites, requests):
     log(folder, f"CAR: {ok} consultados, {found} com imóvel, de {len(missing)} pendentes")
 
 
+def offline(error):
+    return type(error).__name__ in ("ConnectTimeout", "ConnectionError")
+
+
 def parallel(folder, label, jobs, workers):
-    failures = []
+    failures, streak = [], 0
     with ThreadPoolExecutor(workers) as pool:
         futures = {pool.submit(fn): name for name, fn in jobs.items()}
         for i, future in enumerate(as_completed(futures), 1):
             try:
                 yield future.result()
+                streak = 0
                 print(f"{label} {i}/{len(jobs)} · {futures[future]}", flush=True)
             except Exception as error:  # um local com falha não derruba os demais
                 failures.append(futures[future])
                 log(folder, f"{label} {i}/{len(jobs)} · {futures[future]} FALHOU: {type(error).__name__}: {error}")
+                streak = streak + 1 if offline(error) else 0
+                if streak >= OFFLINE_LIMIT:
+                    pool.shutdown(wait=False, cancel_futures=True)
+                    log(folder, f"{label} interrompido: servidor sem resposta; rode de novo mais tarde")
+                    return
     log(folder, f"{label}: {len(jobs) - len(failures)} ok, {len(failures)} falha(s)")
 
 
@@ -387,14 +398,26 @@ def run(dest, edition, source):
         log(folder, f"NDVI não executado, falta o pacote rasterio: {error}")
         return folder
     http.mount("https://", requests.adapters.HTTPAdapter(pool_maxsize=NDVI_WORKERS))
+    # Combinações já consultadas e sem cena aproveitável não são pedidas de novo.
+    empty_path = folder / "ndvi_sem_imagem.json"
+    empty = json.loads(empty_path.read_bytes()) if empty_path.is_file() else []
+
+    def one(site, year, season):
+        return (farms.site_key(site["lon"], site["lat"]), year, season), season_ndvi(http, site, year, season)
+
+    skip = {tuple(k) for k in empty}
     jobs = {
-        f"{site['id']} {year} {season}": (lambda j=(site, year, season): season_ndvi(http, *j))
+        f"{site['id']} {year} {season}": (lambda j=(site, year, season): one(*j))
         for site, year, season in ndvi_jobs(sites, rows)
+        if (farms.site_key(site["lon"], site["lat"]), year, season) not in skip
     }
-    for row in parallel(folder, "NDVI", jobs, NDVI_WORKERS):
+    for key, row in parallel(folder, "NDVI", jobs, NDVI_WORKERS):
         if row:
             rows.append(row)
             write_rows(path, rows)
+        else:
+            empty.append(list(key))
+            save(empty_path, json.dumps(empty))
     if rows and not write_rows(path, rows):
         log(folder, "ndvi.csv bloqueado por outro programa: feche-o e rode de novo (nada se perdeu)")
     return folder

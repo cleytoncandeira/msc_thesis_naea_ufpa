@@ -55,7 +55,10 @@ def inside(x, y, shapes):
 
 
 def choose(doc, lon, lat):
-    """O maior cadastro não cancelado que contém o ponto, e quantos o contêm."""
+    """Entre os cadastros que contêm o ponto: o ativo de menor área, e quantos não cancelados há.
+
+    O menor evita que um cadastro enorme sobreposto (gleba, erro) passe por fazenda.
+    """
     matches = []
     for f in doc.get("features", []):
         shapes = geodata.polygons(f["geometry"])
@@ -64,7 +67,8 @@ def choose(doc, lon, lat):
     live = [m for m in matches if not str(m[0].get("status_imovel", "")).upper().startswith("CA")]
     if not live:
         return None, len(matches)
-    return max(live, key=lambda m: float(m[0].get("area") or 0)), len(live)
+    active = [m for m in live if str(m[0].get("status_imovel", "")).upper().startswith("AT")]
+    return min(active or live, key=lambda m: float(m[0].get("area") or 0)), len(live)
 
 
 def bounds(shapes):
