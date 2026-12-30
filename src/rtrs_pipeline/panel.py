@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from . import car, farms, geodata, municipal, satellite
+from . import branches, car, farms, geodata, municipal, satellite
 from .integrity import digest, latest, require
 
 CONFRONT = Path(__file__).with_name("confronto.html")
@@ -27,6 +27,7 @@ COLUMNS = dict(
     names_read="nomes_lidos",
     located="localizadas",
     with_car="com_car",
+    area_check="area_confere",
 )
 TEMPLATE = Path(__file__).with_name("panel.html")
 SEED, DRAWS = 42, 4000
@@ -148,11 +149,13 @@ def build(dest, edition, source):
     # A comparação com o CAR tem página própria e leve; o painel só aponta para ela.
     farm = data["farms"]
     # Nomes de fazendas e grupos ficam só nos CSV, fora da página.
-    listed = [{COLUMNS.get(k, k): v for k, v in r.items() if k != "unit"} for r in farm.pop("members")]
+    raw = farm.pop("members")
+    listed = [{COLUMNS.get(k, k): v for k, v in r.items() if k != "unit"} for r in raw]
     coverage = [{COLUMNS.get(k, k): v for k, v in r.items()} for r in farm.pop("coverage")]
     per_property = car.by_property(farm["confront"], farm["parcels"], farm["sites"])
     confront = car.page_data(farm.pop("confront"), farm.pop("parcels"), farm["sites"])
     confront["members"] = farm.pop("branches")
+    analysis = branches.analyse(raw, confront["parcels"])
     farm.pop("rules")
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     template = TEMPLATE.read_text(encoding="utf-8")
@@ -172,6 +175,9 @@ def build(dest, edition, source):
             write_csv(temp / "confronto.csv", review)
         if listed:
             write_csv(temp / "filiais.csv", listed)
+        if analysis["items"]:
+            write_csv(temp / "filiais_imoveis.csv", branches.table(analysis))
+            (temp / "Analise_filiais.html").write_text(branches.page(analysis), encoding="utf-8")
         if coverage:
             write_csv(temp / "filiais_cobertura.csv", coverage)
         if per_property:

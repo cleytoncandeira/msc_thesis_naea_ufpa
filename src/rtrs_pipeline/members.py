@@ -9,7 +9,7 @@ import json
 import re
 from collections import defaultdict
 
-from . import car, coordinates, corpus, municipal
+from . import branches, car, coordinates, corpus, municipal
 from .domain import norm
 
 HEADER = re.compile(
@@ -41,6 +41,38 @@ def trim(name, towns):
         if "".join(re.findall(r"[a-z]+", norm(" ".join(words[-size:])))) in towns:
             return " ".join(words[:-size])
     return name
+
+
+AREA = re.compile(r"(?<![\w.,°º'’\"”-])(\d{1,3}(?:\.\d{3})+(?:,\s?\d+)?|\d{2,6}(?:,\s?\d+)?)(?![\d°º'’\"”]|\.\d)")
+ROAD = re.compile(r"(?i)\b(?:br|mt|go|ms|ba|to|pi|ma|pr|mg|km)\W*$")
+
+
+def areas_in(segment):
+    """Números da linha que podem ser área em hectares; fora estradas, quilômetros e anos."""
+    out = []
+    for m in AREA.finditer(segment):
+        if ROAD.search(segment[: m.start()]) or segment[m.end() :].lstrip().lower().startswith("km"):
+            continue
+        value = float(m[1].replace(".", "").replace(",", ".").replace(" ", ""))
+        if 50 <= value <= 200000 and not (2000 <= value <= 2030 and value == int(value)):
+            out.append(value)
+    return out
+
+
+def row_areas(text, names):
+    """nome -> áreas escritas entre ele e o nome seguinte."""
+    line = cells(text)
+    at, found = 0, []
+    for name in names:
+        word = name.replace(" (nome cortado)", "")
+        start = line.find(word, at)
+        if start >= 0:
+            found.append((start, start + len(word), name))
+            at = start + len(word)
+    return {
+        name: areas_in(line[end : min(end + NEAR, found[i + 1][0] if i + 1 < len(found) else len(line))])
+        for i, (_, end, name) in enumerate(found)
+    }
 
 
 def cells(text):
@@ -138,9 +170,12 @@ def gather(sheets, numbered, towns):
             found, expected = numbered_rows(cells(text), expected)
             if not found:
                 continue
-        for name, key, point in read_page(text, towns, found):
-            f = farms.setdefault(key, dict(name=name, report=f"{r['pdf']} p. {page}", point=None))
+        read = read_page(text, towns, found)
+        areas = row_areas(text, [name for name, *_ in read])
+        for name, key, point in read:
+            f = farms.setdefault(key, dict(name=name, report=f"{r['pdf']} p. {page}", point=None, areas=set()))
             f["point"] = f["point"] or point
+            f["areas"].update(areas.get(name, ()))
     return farms
 
 
@@ -228,6 +263,7 @@ def table(units, audits, verdicts, holders, sites, parcels, distance, join_km):
                 location=origin,
                 coordinates=f"{point[1]:.4f}, {point[0]:.4f}" if point else "",
                 car=found["code"] if found else "",
+                area_check=branches.area_check(f["areas"], found["mapped_ha"]) if found else "",
                 key=key,
                 site=near_site(point) if point else None,
             )

@@ -353,6 +353,9 @@ relatório que ampara cada uma; `filiais_cobertura.csv` compara, por auditoria, 
 relatório declara com os nomes lidos e localizados. A leitura dos nomes é automática e incompleta:
 confira no PDF antes de citar. O `Confronto.html` abre na visão por filial, com filtro por grupo e busca
 por nome; a visão por auditoria continua disponível.
+
+`Analise_filiais.html` e `filiais_imoveis.csv` analisam um imóvel do CAR por linha: confere a área do CAR com a
+escrita no relatório e separa desmatamento e fogo em antes, durante e depois das auditorias.
 Compara, por auditoria, o veredito dos critérios 4.4 (conversão de áreas naturais) e 4.2 (fogo)
 com o PRODES e os focos de calor dentro do imóvel do CAR que contém a coordenada citada.
 O CAR é o atual do SICAR, não o do ano auditado. Divergência não é prova de infração.
