@@ -130,11 +130,61 @@ SOUTH = re.compile(
 )
 
 
+NOSPACE = re.compile(r"(?<!\d)-(\d\d)(\d{12,16})\s+-(\d\d)(\d{12,16})(?!\d)")
+SPLIT = re.compile(
+    r"-(\d{1,2}\.\d{3,4})\s+(\d{2,6})\s+-(\d{2}\.\d{3,4})\s+(\d{2,6})(?!\d)"
+)
+LATFIRST = re.compile(
+    r"""\bS\s*(\d{1,2})[oº°]\s*(\d{1,2})['’]\s*(\d{1,2})(?:’’|''|")\s+W\s*(\d{2})[oº°]\s*(\d{1,2})['’]\s*(\d{1,2})(?:’’|''|")""",
+    re.IGNORECASE,
+)
+SHORT = re.compile(
+    r"(?<!\d)-(\d{1,2}[.,]\d{2,5})\s*[,;]?\s*-(\d{1,2}[.,]\d{2,5})(?!\d)"
+)
+
+
 def coords(text):
-    for pat in (PAIR, DEC, DEG, DM, PREFIX, LABEL, SOUTH):
+    for pat in (
+        PAIR,
+        DEC,
+        DEG,
+        DM,
+        PREFIX,
+        LABEL,
+        SOUTH,
+        NOSPACE,
+        SPLIT,
+        LATFIRST,
+        SHORT,
+    ):
         for m in pat.finditer(text):
             issue = ""
-            if pat is PREFIX:
+            if pat is SHORT:
+                if m.start() > 0 and text[m.start() - 1].isalnum():
+                    continue
+                if not re.search(
+                    r"latitude|coordenada", text, re.IGNORECASE
+                ) or DEC.fullmatch(m[0]):
+                    continue
+                lon, lat = sorted(-float(x.replace(",", ".")) for x in m.groups())
+                method = "decimal curto"
+            elif pat is LATFIRST:
+                a, b, c, d, e, f = map(int, m.groups())
+                lat, lon = -a - b / 60 - c / 3600, -d - e / 60 - f / 3600
+                method = "DMS sul-oeste"
+                if max(b, c, e, f) >= 60:
+                    issue = "ângulo inválido"
+            elif pat is SPLIT:
+                if not re.search("Lat Long", text, re.IGNORECASE):
+                    continue
+                lat, lon = -float(m[1] + m[2]), -float(m[3] + m[4])
+                method = "decimal repartido"
+            elif pat is NOSPACE:
+                if "COORDENADAS" not in text.upper():
+                    continue
+                lon, lat = -float(m[1] + "." + m[2]), -float(m[3] + "." + m[4])
+                method = "decimal inferido"
+            elif pat is PREFIX:
                 a, b, c, d, e, f = (float(x.replace(",", ".")) for x in m.groups())
                 lon, lat = -a - b / 60 - c / 3600, -d - e / 60 - f / 3600
                 method = "DMS prefixado"

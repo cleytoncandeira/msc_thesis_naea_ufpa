@@ -31,6 +31,11 @@ def cleanup(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     src = parser.add_mutually_exclusive_group()
+    src.add_argument(
+        "--landscape",
+        action="store_true",
+        help="Cruzar CAR, PRODES, focos e água com o inventário nacional local",
+    )
     src.add_argument("--source", type=Path, default=ROOT / "outputs/extraction_v203")
     src.add_argument("--pdfs", type=Path)
     src.add_argument(
@@ -149,6 +154,14 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
+    if args.landscape:
+        from rtrs_pipeline.runner import landscape
+
+        page = landscape(dest / (dest / "LATEST").read_text().strip())
+        print(page)
+        if not args.no_browser:
+            webbrowser.open(page.resolve().as_uri())
+        return
     if args.longitudinal or args.national:
         from rtrs_pipeline.runner import longitudinal, national
 

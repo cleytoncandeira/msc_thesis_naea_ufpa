@@ -370,6 +370,20 @@ def build(root):
                 "base nacional alterada",
             )
             data["national"] = json.loads((folder / "br.json").read_bytes())
+            env = folder / "landscape"
+            if (env / "LATEST").is_file():
+                key = (env / "LATEST").read_text().strip()
+                require(re.fullmatch("[a-f0-9]{16}", key), "edição ambiental inválida")
+                manifest = env / key / "manifest.json"
+                require(digest(manifest)[:16] == key, "manifesto ambiental alterado")
+                info = json.loads(manifest.read_bytes())
+                panel = env / key / "panel.json"
+                require(
+                    info["source"] == meta["files"]["br.json"]
+                    and digest(panel) == info["files"]["panel.json"],
+                    "painel ambiental incompatível",
+                )
+                data["landscape"] = json.loads(panel.read_bytes())
     geo = root / "territory"
     if (geo / "LATEST").is_file():
         key = (geo / "LATEST").read_text().strip()

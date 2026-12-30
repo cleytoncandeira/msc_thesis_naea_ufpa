@@ -1,10 +1,10 @@
 const BR=D.national;
 let brState='*',brMode='all',brId='';
 function resetBR(){brState='*';brMode='all';brId=''}
-function brRows(){return BR.points.filter(p=>(brState==='*'||p.uf===brState)&&(brMode==='all'||(brMode==='explicit'?p.explicit:brMode==='prior'?p.prior_hits>0:!p.explicit)))}
+function brRows(){return BR.points.filter(p=>(brState==='*'||p.uf===brState)&&(brMode==='all'||(brMode==='explicit'?p.explicit:brMode==='strict'?p.explicit&&!p.uf_conflict:brMode==='prior'?p.prior_hits>0:!p.explicit)))}
 function brTools(rows,detail){
  const ufs=uniq(BR.points.map(p=>p.uf)).sort();
- return controls(select('brState',[['*','Brasil'],...arr(ufs)],brState)+select('brMode',[['all','Todos os pontos'],['explicit','Sinais explícitos'],['infer','Só inferidos'],['prior','Nome e parcela anterior']],brMode)+(detail?select('brId',rows.map(p=>[p.point,p.point+' · '+p.municipality+' / '+p.uf]),brId):link('brserie','Investigar um ponto')))
+ return controls(select('brState',[['*','Brasil'],...arr(ufs)],brState)+select('brMode',[['all','Todos os pontos'],['explicit','Sinais explícitos'],['strict','Explícitos sem conflito de UF'],['infer','Só inferidos'],['prior','Nome e parcela anterior']],brMode)+(detail?select('brId',rows.map(p=>[p.point,p.point+' · '+p.municipality+' / '+p.uf]),brId):link('brserie','Investigar um ponto')))
 }
 V.addEventListener('change',e=>{
  const id=e.target.id,v=e.target.value;
@@ -30,7 +30,7 @@ function brasil(){
 }
 function brserie(){
  const rows=brRows();let p=rows.find(x=>x.point===brId)||rows[0];brId=p?.point||'';
- let top=pageIntro('O que aparece no entorno?','Selecione um ponto para conferir o trecho original e a série de 2017 a 2025.')+brTools(rows,true);
+ let top=pageIntro('O que aparece no entorno?','Selecione um ponto para conferir o trecho original e a série de 2017 a 2025.')+brTools(rows,true)+(D.landscape?link('limites','CAR, PRODES e água'):'');
  if(!p){output=[];V.innerHTML=top+note('Nenhum ponto neste filtro. Use Limpar.');return}
  const a=BR.annual.filter(x=>x.point===brId),obs=BR.observations.filter(x=>x.point===brId),hits=BR.sigef.filter(x=>x.point===brId);
  const inside=(BR.parcel_fires||[]).filter(x=>hits.some(h=>h.prior&&x.parcel===h.parcel));
@@ -45,4 +45,25 @@ function brdocs(){
  let a=BR.documents;output=a;
  V.innerHTML=pageIntro('Quais documentos ficaram sem localização?','Inventário completo, incluindo relatórios sem coordenada aproveitável. A contagem de nomes usa linhas candidatas e pode incluir fragmentos e homônimos.')+controls(link('brasil','Ver o mapa'))+bars([['Com ponto explícito',a.filter(x=>x.explicit).length],['Só com ponto inferido',a.filter(x=>!x.explicit&&x.points).length],['Sem ponto localizado',a.filter(x=>!x.points).length]])+
  card('01 / Acervo','Cobertura por arquivo',table('PDF|Páginas|Nomes candidatos|Pontos|Explícitos|Pares rejeitados|Páginas com sinais residuais',[...a].sort((x,y)=>x.points-y.points).map(x=>[esc(x.pdf),x.pages,x.farm_labels,x.points,x.explicit,x.issues,x.pending_pages]))+note('Sinais residuais incluem possíveis falsos positivos. O pacote privado contém os excertos e as chaves de origem.'))
+}
+function limites(){
+ const L=D.landscape,rows=brRows(),p=rows.find(x=>x.point===brId)||rows[0];
+ brId=p?.point||'';
+ const ids=new Set(rows.map(x=>x.point)),hits=L.car_points.filter(x=>ids.has(x.point)),cars=new Set(hits.map(x=>x.car)),pts=new Set(hits.map(x=>x.point));
+ const top=pageIntro('O que muda com o limite escolhido?','Compare o entorno de 1 km com os perímetros candidatos. As interseções usam limites fixos. Não comprovam autoria, infração, vigência ou escopo certificado e não alteram os escores.')+brTools(rows,true);
+ if(!p){output=[];V.innerHTML=top+note('Nenhum ponto neste filtro. Use Limpar.');return}
+ const parcels=new Set(BR.sigef.filter(x=>ids.has(x.point)&&x.prior).map(x=>x.parcel));
+ const counts=[['Raio de 1 km',ids],['CAR ativo',cars],['SIGEF com nome e data',parcels]].map(([label,set])=>{
+   const years=L.annual.filter(x=>set.has(x.id)),n=f=>new Set(years.filter(f).map(x=>x.id)).size;
+   return [label,set.size,n(x=>x.loss_ha>0),n(x=>x.interior_ha>0),n(x=>x.loss_ha>=1),n(x=>x.fires>0),L.water.filter(x=>set.has(x.id)&&(x.permanent_ha>0||x.seasonal_ha>0)).length]
+ });
+ const hs=hits.filter(h=>h.point===brId),keys=new Set([brId,...hs.map(x=>x.car),...BR.sigef.filter(x=>x.point===brId&&x.prior).map(x=>x.parcel)]);
+ const w=new Map(L.water.filter(x=>keys.has(x.id)).map(x=>[x.id,x])),fmt=x=>x==null?'—':x.toLocaleString('pt-BR',{maximumFractionDigits:5});
+ output=L.annual.filter(x=>keys.has(x.id)).map(x=>({...x,point:brId,...(x.year===2024?w.get(x.id):{})}));
+ V.innerHTML=top+kpis([['Pontos no filtro',rows.length,'referências documentais'],['Dentro de CAR',pts.size,'um ou mais ativos'],['Sem CAR',rows.length-pts.size,'neste recorte cadastral'],['CAR distintos',cars.size,'sem repetir polígonos por código']])+
+ card('01 / Universo filtrado','Quantos recortes têm sinal?',table('Limite|Total|PRODES|Interior|≥ 1 ha em um ano|Foco|Água 2024',counts)+note('Cada recorte conta uma vez por coluna. PRODES e focos do satélite de referência do INPE entre 2017 e 2025. Interior exclui 30 m da borda. Os recortes se sobrepõem, evite somar linhas.'))+
+ card('02 / '+brId,esc(p.municipality)+' · '+p.uf+' · '+(p.explicit?'sinais explícitos':'hemisfério inferido')+(p.uf_conflict?' · conferir UF no documento':''),link('brserie','Conferir no PDF e ver chuva')+(hs.length?table('CAR ativo|Criação|Código no mesmo PDF|Interseção ÷ união com SIGEF',hs.map(h=>[esc(h.car),esc((h.created||'').slice(0,10)),esc(h.same_pdf||'Sem coincidência'),L.agreement.filter(x=>x.point===brId&&x.car===h.car).map(x=>fmt(x.iou*100)+'%').join(', ')||'—'])):note('Sem CAR ativo contendo o ponto no município.'))+note('A comparação geométrica usa apenas candidatos SIGEF com pista nominal e aprovação anterior ao ano de algum bloco. O mesmo PDF pode listar várias unidades.'))+
+ card('03 / Água superficial','Meses com água detectada em 2024',table('Recorte|1 a 11 meses (ha)|12 meses (ha)|Sem dados (ha)',[...w.values()].map(x=>[esc(x.id),fmt(x.seasonal_ha),fmt(x.permanent_ha),fmt(x.masked_ha)]))+note('Source: EC JRC/Google · Global Surface Water v1.5. Área por centro de pixel. Zero pode incluir cursos estreitos não detectados. A série não mede qualidade da água.'))+
+ card('04 / Série anual','Supressão mapeada e focos',table('Recorte|Ano|Área (ha)|PRODES (ha)|Interior (ha)|Focos',output.map(x=>[esc(x.id),x.year,fmt(x.ha),fmt(x.loss_ha),fmt(x.interior_ha),x.fires]))+note('A exportação usa o ponto selecionado. O ano PRODES segue o ciclo do produto. Focos não medem área queimada.'))+
+ card('05 / Acervo completo','PDFs sem ponto utilizável no Brasil',table('Relatório|Pág.|Motivo|Referência',L.residual.map(x=>[esc(x.pdf),esc(x.page),esc(x.status),esc(x.anchor)]))+note('A referência orienta a conferência. Nenhum endereço foi substituído pelo centro do município.'))
 }

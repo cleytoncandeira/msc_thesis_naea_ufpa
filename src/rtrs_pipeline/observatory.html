@@ -92,9 +92,11 @@ if(D.geo) sections.splice(1,0,['Território · MT',{mapa:'Mapa e auditorias',mun
 if(D.orbit)sections.splice(1,0,['Imóveis e satélites',{cadastro:'Vínculos CAR',orbital:'Imagens e água',cicatrizes:'Fogo e desmatamento'}]);
 if(D.longitudinal)sections.splice(1,0,['Painel longitudinal',{fundos:'CAR histórico e SIGEF',mudancas:'Perímetros e mudança',hidro:'Água e chuva'}]);
 if(D.national)sections.splice(1,0,['Brasil · Acervo',{brasil:'Mapa nacional',brserie:'Fogo e chuva',brdocs:'Cobertura dos PDFs'}]);
+if(D.landscape)sections[1][1].limites='CAR, PRODES e água';
 const all=Object.assign({},...sections.map(x=>x[1])),panels={inicio:home,criterios:conformity,empresas:company,tempo:timeTab,lacunas:transparency,nc,perfis:multi,inferencia:inference,metodo:method};
 let idx=0,current='',activeUrl=null;
 if(D.national)Object.assign(panels,{brasil,brserie,brdocs});
+if(D.landscape)panels.limites=limites;
 if(D.longitudinal)Object.assign(panels,{fundos,mudancas,hidro});
 if(D.orbit)Object.assign(panels,{cadastro,orbital,cicatrizes});
 if(D.geo)Object.assign(panels,{mapa,municipios,entorno});
@@ -115,7 +117,7 @@ if(!Object.hasOwn(all,k))k='inicio';current=k;serial++;if(activeUrl){URL.revokeO
 document.body.classList.remove('show');document.querySelectorAll('nav button').forEach(b=>{b.classList.toggle('active',b.dataset.go===k);b.setAttribute('aria-pressed',String(b.dataset.go===k))});if(location.hash!=='#'+k)location.hash=k;
 if(panels[k])panels[k]();else archive(k,serial);
 if(D.longitudinal&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>2017–2025 · Mato Grosso</b>　'+link('fundos','Cruzar cadastros')+link('mudancas','Ver perímetros')+link('hidro','Água e chuva')+'</div>');else if(D.orbit&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Perímetros rurais</b>　'+link('cadastro','Ver cadastros')+link('orbital','Ver imagens Sentinel-2')+'</div>');else if(D.geo&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Mato Grosso</b>　Sorriso e Nova Mutum · '+D.geo.points.length+' pontos candidatos　'+link('mapa','Explorar território')+'</div>');
-if(D.national&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Brasil · Acervo</b>　'+link('brasil','Mapa nacional')+link('brdocs','Cobertura dos PDFs')+'</div>');
+if(D.national&&k==='inicio')V.insertAdjacentHTML('afterbegin','<div class="call"><b>Brasil · Acervo</b>　'+link('brasil','Mapa nacional')+link('brdocs','Cobertura dos PDFs')+(D.landscape?link('limites','CAR, PRODES e água'):'')+'</div>');
 window.scrollTo(0,0)}
 function download(){
 let keys=Object.keys(output[0]||{}),cell=x=>{let s=String(x??'');return '"'+(typeof x==='string'&&/^\s*[=+\-@]/.test(s)?"'":'')+s.replaceAll('"','""')+'"'};

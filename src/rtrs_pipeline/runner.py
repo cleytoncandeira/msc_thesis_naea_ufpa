@@ -238,3 +238,10 @@ def national(root, originals, sigef):
 
     build(root, originals, sigef)
     return observatory(root)
+
+
+def landscape(root):
+    from .landscape import build
+
+    build(root)
+    return observatory(root)
