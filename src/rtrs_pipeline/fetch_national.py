@@ -27,6 +27,7 @@ NDVI_YEARS = range(2019, 2026)
 SEASONS = {"safra (jan-fev)": ("01-01", "02-28"), "seca (ago)": ("08-01", "08-31")}
 PAGE_LIMIT = 40  # subdivisões máximas de um recorte
 TRIES = 3
+BUSY_TRIES = 8
 
 
 def save(path, text):
@@ -44,15 +45,21 @@ def log(folder, message):
 
 def request(call, *args, wait=2.0, **kwargs):
     """Repete em caso de falha de rede ou erro do servidor."""
-    for attempt in range(1, TRIES + 1):
+    for attempt in range(1, BUSY_TRIES + 1):
         try:
             r = call(*args, **kwargs)
             r.raise_for_status()
             return r
-        except Exception:
-            if attempt == TRIES:
+        except Exception as error:
+            response = getattr(error, "response", None)
+            busy = getattr(response, "status_code", None) == 429
+            if attempt == (BUSY_TRIES if busy else TRIES):
                 raise
-            time.sleep(wait * attempt**2)
+            if busy:  # limite de requisições: espera o que o servidor pedir
+                after = str(response.headers.get("Retry-After", ""))
+                time.sleep(max(int(after) if after.isdigit() else 0, 15 * attempt))
+            else:
+                time.sleep(wait * attempt**2)
 
 
 def fetch_mesh(http, folder):
@@ -249,7 +256,7 @@ def run(dest, edition, source):
         layers = biome_layers(request(http.get, WFS, params=params, timeout=(20, 180)).text)
         probe(http, layers)
         jobs = {s["id"]: (lambda s=s: fetch_prodes(http, folder, s, layers)) for s in sites}
-        list(parallel(folder, "PRODES", jobs, 3))
+        list(parallel(folder, "PRODES", jobs, 2))
     except Exception as error:
         log(folder, f"PRODES FALHOU: {type(error).__name__}: {error}")
 
@@ -264,6 +271,11 @@ def run(dest, edition, source):
         for s in sites
         if farms.site_key(s["lon"], s["lat"]) not in done
     }
+    try:
+        import rasterio  # noqa: F401
+    except ImportError as error:
+        log(folder, f"NDVI não executado, falta o pacote rasterio: {error}")
+        return folder
     for new in parallel(folder, "NDVI", jobs, 6):
         rows += new
         if rows:
