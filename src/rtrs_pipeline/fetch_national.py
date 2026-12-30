@@ -256,7 +256,25 @@ def write_rows(path, rows):
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(sorted(rows, key=lambda r: (r["site"], int(r["year"]), r["season"])))
-    os.replace(tmp, path)
+    for attempt in range(1, 6):
+        try:
+            os.replace(tmp, path)
+            return True
+        except PermissionError:  # Windows: Excel, antivírus ou sincronização segurando o CSV
+            time.sleep(0.2 * attempt)
+    return False
+
+
+def read_rows(path):
+    """Junta o CSV e o provisório que sobrou de uma troca bloqueada."""
+    found = {}
+    for source in (path, path.with_suffix(".tmp")):
+        if source.is_file():
+            with source.open(encoding="utf-8-sig", newline="") as f:
+                for r in csv.DictReader(f):
+                    if r.get("valid_pct"):  # descarta linha cortada
+                        found[r["site"], int(r["year"]), r["season"]] = r
+    return list(found.values())
 
 
 def parallel(folder, label, jobs, workers):
@@ -300,10 +318,7 @@ def run(dest, edition, source):
         log(folder, f"PRODES FALHOU: {type(error).__name__}: {error}")
 
     path = folder / "ndvi.csv"
-    rows = []
-    if path.is_file():
-        with path.open(encoding="utf-8-sig", newline="") as f:
-            rows = list(csv.DictReader(f))
+    rows = read_rows(path)
     try:
         import rasterio  # noqa: F401
     except ImportError as error:
@@ -318,4 +333,6 @@ def run(dest, edition, source):
         if row:
             rows.append(row)
             write_rows(path, rows)
+    if rows and not write_rows(path, rows):
+        log(folder, "ndvi.csv bloqueado por outro programa: feche-o e rode de novo (nada se perdeu)")
     return folder
