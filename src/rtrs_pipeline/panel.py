@@ -54,6 +54,19 @@ def documentary(edition):
     }
 
 
+def corpus(edition):
+    """Acervo inteiro, se já calculado com --corpus. Sem nomes: só agregados."""
+    pointer = edition / "corpus/LATEST"
+    if not pointer.is_file():
+        return None
+    folder = edition / "corpus" / pointer.read_text(encoding="utf-8").strip()
+    return {
+        "summary": json.loads((folder / "summary.json").read_bytes()),
+        "years": table(folder / "by_year.csv"),
+        "criteria": table(folder / "criteria.csv"),
+    }
+
+
 def geo_summary(checks):
     out = {}
     for c in checks:
@@ -90,6 +103,7 @@ def build(dest, edition, source):
 
     data = {
         "doc": documentary(edition),
+        "corpus": corpus(edition),
         "geo": geo,
         "geo_checks": checks,
         "br": municipal.build(dest, edition, source),

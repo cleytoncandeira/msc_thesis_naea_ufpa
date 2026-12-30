@@ -120,6 +120,11 @@ def main():
         help="Gerar figuras científicas do último painel (requer matplotlib)",
     )
     src.add_argument(
+        "--corpus",
+        action="store_true",
+        help="Analisar o acervo inteiro, com identidade resolvida por regra",
+    )
+    src.add_argument(
         "--results",
         action="store_true",
         help="Consolidar e conferir os resultados da síntese, sem reler PDFs",
@@ -213,6 +218,12 @@ def main():
             print(len(datalake.catalog(ROOT)), "fontes catalogadas")
         else:
             print(datalake.verify(ROOT), "fontes conferidas")
+        return
+    if args.corpus:
+        from rtrs_pipeline import corpus
+
+        originals = args.verify_pdfs or ROOT / "data/external_data/audit_reports"
+        print(corpus.build(latest_edition(dest), originals) / "ACERVO.md")
         return
     if args.results:
         from rtrs_pipeline import findings

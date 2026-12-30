@@ -14,6 +14,7 @@ HEAT = "#fbe3b0 #f4b34f #e2771f #b04714 #6a250d".split()
 CUTS = [50, 200, 600, 1500]
 YEARS = range(2017, 2026)
 CAPTIONS = {
+    "fig9_acervo": "Resultado por critério no acervo inteiro, recorte comparável (normas 3.1 e 4.0). Identidade das auditorias definida por regra, sem conferência humana.",
     "fig7_municipios": "Soja mapeada e vegetação nativa (MapBiomas, coleção 11) em 2025 e variação da vegetação nativa desde 2003, nos 5.570 municípios. Cada ponto está na posição mediana dos focos INPE do município (sem malha municipal). Contorno preto: municípios com coordenada citada em relatórios de auditoria.",
     "fig8_ndvi": "NDVI Sentinel-2 em 29/07/2024 e 17/09/2024 nas parcelas do piloto. A diferença reflete sobretudo o calendário agrícola e a estação seca.",
     "fig1_mapa_piloto": "Incremento de desmatamento PRODES (2017–2025), focos do satélite de referência em 2024 e coordenadas citadas nos relatórios de auditoria, em Sorriso e Nova Mutum (MT). Coordenadas citadas não delimitam fazendas. Polígonos menores que ~300 m omitidos no desenho. Fontes: INPE; IBGE, malha 2022. Coordenadas geográficas SIRGAS 2000.",
@@ -119,6 +120,11 @@ def criteria(plt, data):
     ax.set_ylabel("Critério RTRS")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, 1.05), ncol=4, frameon=False)
     return fig
+
+
+def corpus_criteria(plt, data):
+    rows = [r for r in data["corpus"]["criteria"] if r["tier"] == "comparável"]
+    return criteria(plt, {"doc": {"criteria": rows}})
 
 
 def years(plt, data):
@@ -255,6 +261,8 @@ def build(edition):
         "fig7_municipios": municipalities,
         "fig8_ndvi": parcels_ndvi,
     }
+    if data.get("corpus"):
+        makers["fig9_acervo"] = corpus_criteria
     if not data.get("sat"):
         del makers["fig8_ndvi"]
     for name, make in makers.items():

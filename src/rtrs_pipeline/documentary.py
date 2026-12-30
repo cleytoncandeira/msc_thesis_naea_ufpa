@@ -5,12 +5,15 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-import fitz
-
 from .analytics import balance
 from .domain import norm
 from .page_verify import compact, locate
 from .storage import read, write
+
+try:  # Só o build completo precisa do PyMuPDF; as regras funcionam sem ele.
+    import fitz
+except ImportError:
+    fitz = None
 
 # Conjuntos de fatos mínimos, por tema. Não certificam o atendimento integral.
 FACT = {
@@ -147,6 +150,51 @@ def decide(k, text):
     return "SE", "evidência parcial ou insuficiente"
 
 
+def judge(k, status, control, src, pages, hints):
+    """Classe de um critério de uma auditoria a partir dos trechos dos blocos."""
+    votes = []
+    refs = []
+    for x in src:
+        b = x["block_id"]
+        needle = compact(x["passage"])
+        ps = pages[b.split("#")[0]]
+        ix = int(x["marker_page"] or 0) - 1
+        found = (
+            ix >= 0
+            and len(needle) >= 20
+            and needle in (ps[ix] + (ps[ix + 1] if ix + 1 < len(ps) else ""))
+            and needle[:20] in ps[ix]
+        )
+        refs.append(
+            x["pdf"]
+            + " p. "
+            + x["marker_page"]
+            + (
+                ("–" + str(ix + 2) if needle not in ps[ix] else "") + " ✓"
+                if found
+                else " ?"
+            )
+        )
+        votes.append(
+            decide(k, x["passage"])
+            if found
+            else ("SE", "trecho não confirmado na página")
+        )
+    reason = "origem preservada"
+    if status == "U":
+        status, reason = votes[0]
+        if len({v[0] for v in votes}) > 1 or control in {
+            "divergencia",
+            "revisar_historico",
+        }:
+            status, reason = "SE", "divergência entre fontes"
+        if status != "NC" and any(x["register_sources"] for x in src):
+            status, reason = "SE", "registro exige vínculo temporal"
+        if status == "C" and not hints["direto"]:
+            status, reason = "SE", "sem componente direto"
+    return status, reason, refs
+
+
 def build(out, originals):
     units = {x["unit"]: x for x in read(out / "units.csv")}
     texts = {(r["block_id"], r["criterion_id"]): r for r in read(out / "semantic.csv")}
@@ -165,49 +213,10 @@ def build(out, originals):
         k = r["criterion"]
         u = units[r["unit"]]
         src = [texts[b, k] for b in r["blocks"].split("|")]
-        votes = []
-        refs = []
         hints = Counter()
         for x in src:
-            b = x["block_id"]
-            hints.update(components[b, k])
-            needle = compact(x["passage"])
-            ps = pages[b.split("#")[0]]
-            ix = int(x["marker_page"] or 0) - 1
-            found = (
-                ix >= 0
-                and len(needle) >= 20
-                and needle in (ps[ix] + (ps[ix + 1] if ix + 1 < len(ps) else ""))
-                and needle[:20] in ps[ix]
-            )
-            refs.append(
-                x["pdf"]
-                + " p. "
-                + x["marker_page"]
-                + (
-                    ("–" + str(ix + 2) if needle not in ps[ix] else "") + " ✓"
-                    if found
-                    else " ?"
-                )
-            )
-            votes.append(
-                decide(k, x["passage"])
-                if found
-                else ("SE", "trecho não confirmado na página")
-            )
-        status = r["status"]
-        reason = "origem preservada"
-        if status == "U":
-            status, reason = votes[0]
-            if len({v[0] for v in votes}) > 1 or r["control"] in {
-                "divergencia",
-                "revisar_historico",
-            }:
-                status, reason = "SE", "divergência entre fontes"
-            if status != "NC" and any(x["register_sources"] for x in src):
-                status, reason = "SE", "registro exige vínculo temporal"
-            if status == "C" and not hints["direto"]:
-                status, reason = "SE", "sem componente direto"
+            hints.update(components[x["block_id"], k])
+        status, reason, refs = judge(k, r["status"], r["control"], src, pages, hints)
         rows.append(
             {
                 "unit": r["unit"],

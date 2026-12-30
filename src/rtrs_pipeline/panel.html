@@ -80,7 +80,7 @@ function criteria(){
   let last='';
   const body=rows.map(r=>{const p=r.criterion[0];let h='';if(order==='norma'&&p!==last){last=p;h=`<tr><th colspan="4">${principles[p-1]}</th></tr>`}
     return h+`<tr><td style="width:56px">${r.criterion}</td><td style="width:62%">${stack(r)}</td><td>${num(r.coverage_pct,1)}%</td><td>${r.audits_with_register}</td></tr>`}).join('');
-  return card('Resultado por critério',`Cada barra soma ${doc.summary.audits_unique} auditorias`,`<div class="tools">Ordenar por <select id="order"><option value="norma">ordem da norma</option><option value="nc">auditorias com registro de NC</option><option value="cov">cobertura</option></select></div>${legend(states)}<div class="scroll"><table><tr><th>Critério</th><th style="text-align:left">Composição</th><th>Cobertura</th><th>Com registro de NC</th></tr>${body}</table></div>`);
+  return card('Resultado por critério',`Recorte revisado: cada barra soma ${doc.summary.audits_unique} auditorias. O acervo inteiro está na aba Acervo inteiro.`,`<div class="tools">Ordenar por <select id="order"><option value="norma">ordem da norma</option><option value="nc">auditorias com registro de NC</option><option value="cov">cobertura</option></select></div>${legend(states)}<div class="scroll"><table><tr><th>Critério</th><th style="text-align:left">Composição</th><th>Cobertura</th><th>Com registro de NC</th></tr>${body}</table></div>`);
 }
 
 /* Tempo e grupos */
@@ -249,7 +249,20 @@ function satPage(){
   '<div class="grid k4">'+SAT.photos.map(f=>{const c=SAT.checks.find(x=>x.uid===f.uid&&x.date===f.date);return `<figure style="margin:0"><img loading="lazy" alt="${f.date}" style="width:100%;border-radius:6px" src="data:image/png;base64,${f.png}"><figcaption class="sub">${f.date.slice(6)}/${f.date.slice(4,6)}/${f.date.slice(0,4)}${c?` · NDVI ${num(c.ndvi,2)} (entorno ${num(c.ring,2)})`:''}</figcaption></figure>`}).join('')+'</div>');
 }
 
-const PAGES=[['Síntese',overview],['Mapas do piloto',maps],['Brasil',brazilPage],['Satélite',satPage],['Critérios',criteria],['Tempo e grupos',time],['Território',territory],['Método',method]];
+let tier='comparável';
+function corpusPage(){
+  const C=D.corpus;
+  if(!C)return card('Acervo inteiro ainda não calculado','Rode pipeline.py --corpus e gere o painel de novo.','');
+  const s=C.summary,t=s.by_tier[tier];
+  const funnel=[['PDFs distintos',s.documents],['Documentos analisados',s.documents_analysed],['Blocos de critérios analisados',s.blocks_analysed],['Auditorias sem repetição',s.audits_unique]];
+  return '<div class="grid k4">'+funnel.map(([l,v])=>`<div class="card kpi"><b>${num(v)}</b><span>${l}</span></div>`).join('')+'</div>'+
+  '<div class="card warn" style="margin-bottom:16px"><p style="margin:0">Identidade definida por regra (certificado, nome, datas), sem conferência humana. '+`${s.audits_unidentified} auditorias sem nome identificado, ${s.audits_without_date} sem data. Versões da norma sem catálogo não recebem C pela mesma regra: não compare os dois recortes.</p></div>`+
+  `<div class="tools">Recorte <select id="tier">${Object.keys(s.by_tier).map(k=>`<option ${k===tier?'selected':''}>${k}</option>`).join('')}</select></div>`+
+  card('Resultado por critério',`Cada barra soma ${num(t.audits)} auditorias · cobertura geral ${num(t.coverage_pct,1)}%`,legend(states)+'<div class="scroll"><table><tr><th>Critério</th><th style="text-align:left">Composição</th><th>Cobertura</th></tr>'+C.criteria.filter(r=>r.tier===tier).map(r=>`<tr><td style="width:56px">${r.criterion}</td><td style="width:75%">${stack(r)}</td><td>${num(r.coverage_pct,1)}%</td></tr>`).join('')+'</table></div>')+
+  '<div style="height:16px"></div>'+card('Por ano','Mesmo recorte selecionado',table(['Ano','Auditorias','C','NC','SE','Cobertura'],C.years.filter(r=>r.tier===tier).map(r=>[r.year,r.audits,r.C,r.NC,r.SE,num(r.coverage_pct,1)+'%'])));
+}
+
+const PAGES=[['Síntese',overview],['Acervo inteiro',corpusPage],['Mapas do piloto',maps],['Brasil',brazilPage],['Satélite',satPage],['Critérios',criteria],['Tempo e grupos',time],['Território',territory],['Método',method]];
 let page=Math.max(0,PAGES.findIndex((_,i)=>location.hash==='#'+i));
 function render(){
   $('#nav').innerHTML=PAGES.map(([n],i)=>`<button data-page="${i}" aria-selected="${i===page}">${n}</button>`).join('');
@@ -270,6 +283,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='order'){order=t.value;render()}
+  else if(t.id==='tier'){tier=t.value;render()}
   else if(t.id==='metric'){N.metric=t.value;render()}
   else if(t.id==='uf'){N.uf=t.value;render()}
   else if(t.id==='bryear'){N.year=+t.value;render()}

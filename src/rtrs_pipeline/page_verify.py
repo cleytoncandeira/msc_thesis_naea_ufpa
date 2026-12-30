@@ -8,11 +8,14 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-import fitz
-
 from .domain import norm
 from .event_identity import farm_name
 from .storage import read, write
+
+try:  # compact() e locate() não precisam do PyMuPDF.
+    import fitz
+except ImportError:
+    fitz = None
 
 
 def locate(folder, required):

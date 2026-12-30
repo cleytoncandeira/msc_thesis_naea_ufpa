@@ -2,6 +2,10 @@
 
 Base local para a pesquisa sobre certificação da soja e auditorias de produção responsável no NAEA/UFPA. Uma execução gera uma edição do banco DuckDB, as tabelas de rastreabilidade e um painel HTML que funciona offline. Os dados incorporados ao painel incluem nomes e trechos dos relatórios. Mantenha os resultados em ambiente privado até revisar sua divulgação.
 
+## Acervo inteiro
+
+`python pipeline.py --corpus` classifica todos os blocos, com identidade definida por regra (certificado, nome, datas). Saída em `corpus/` da edição, com a decisão de cada bloco em `identity.csv`. Não substitui o recorte revisado. Rode antes de `--panel` para preencher a aba Acervo inteiro.
+
 ## Executar no Windows
 
 Use Python 3.12 e PowerShell na raiz do projeto. Se precisar criar o ambiente, execute `py -3.12 -m venv .venv` uma vez.
