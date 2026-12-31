@@ -455,6 +455,10 @@ def build(root):
         final = active(root, edition)
         if final:
             data["closing"] = final
+            if (root / "expansion" / "source.txt").is_file():
+                from .expansion import produce
+
+                data["expansion"] = produce(root)
     page = root / "Observatorio_Integrado_RTRS.html"
     before, after = (
         Path(__file__)
@@ -468,7 +472,9 @@ def build(root):
             + "\n"
             + Path(__file__).with_name("chronology.js").read_text(encoding="utf8")
             + "\n"
-            + Path(__file__).with_name("national.js").read_text(encoding="utf8"),
+            + Path(__file__).with_name("national.js").read_text(encoding="utf8")
+            + "\n"
+            + Path(__file__).with_name("expansion.js").read_text(encoding="utf8"),
         )
         .split("/*BUNDLE*/")
     )

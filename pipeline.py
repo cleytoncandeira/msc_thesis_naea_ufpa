@@ -32,6 +32,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     src = parser.add_mutually_exclusive_group()
     src.add_argument(
+        "--expand-geo",
+        type=Path,
+        help="Construir expansão a partir do cache PRODES e JRC",
+    )
+    src.add_argument(
         "--finalize",
         action="store_true",
         help="Rever citações, cruzar CAR e auditorias e fechar a análise",
@@ -221,49 +226,6 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
-    if args.catalog_data or args.verify_data:
-        from rtrs_pipeline import datalake
-
-        if args.catalog_data:
-            print(len(datalake.catalog(ROOT)), "fontes catalogadas")
-        else:
-            print(datalake.verify(ROOT), "fontes conferidas")
-        return
-    if args.fetch_geo:
-        from rtrs_pipeline import fetch_national
-
-        print(fetch_national.run(dest, latest_edition(dest), args.source))
-        return
-    if args.fetch_water:
-        from rtrs_pipeline import water
-
-        print(water.run(dest, latest_edition(dest), args.source))
-        return
-    if args.corpus:
-        from rtrs_pipeline import corpus
-
-        originals = args.verify_pdfs or ROOT / "data/external_data/audit_reports"
-        print(corpus.build(latest_edition(dest), originals) / "ACERVO.md")
-        return
-    if args.results:
-        from rtrs_pipeline import findings
-
-        print(findings.build(latest_edition(dest)) / "RESULTADOS.md")
-        return
-    if args.panel:
-        from rtrs_pipeline import findings, panel
-
-        edition = latest_edition(dest)
-        findings.build(edition)
-        page = panel.build(dest, edition, args.source) / "Observatorio.html"
-        print(page)
-        show(page, args.no_browser)
-        return
-    if args.figures:
-        from rtrs_pipeline import figures
-
-        print(figures.build(latest_edition(dest)))
-        return
     if args.finalize:
         from rtrs_pipeline.runner import finalize
 
