@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relatório x satélite</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#15211e;--ink2:#54605c;--line:#e0dfd8;--land:#eeede7;--brand:#0e4f45;--old:#e2a03a;--new:#d03b3b;--fire:#4a3aa7;--soft:#e7f0ee}
+@media(prefers-color-scheme:dark){:root{--bg:#121513;--card:#1b1d1c;--ink:#f1f2ee;--ink2:#a9b0ac;--line:#33352f;--land:#262825;--brand:#0b3b34;--old:#c98a2b;--new:#e66767;--fire:#9085e9;--soft:#1f2d2a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--brand);color:#fff;padding:20px 24px}header h1{margin:0;font-size:22px}header p{margin:4px 0 0;opacity:.85}
+main{max-width:1180px;margin:0 auto;padding:20px 20px 60px}
+h2{font-size:17px;margin:26px 0 10px}h2 b{display:inline-block;width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;text-align:center;line-height:26px;font-size:14px;margin-right:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;text-align:left}
+button[aria-pressed=true]{border-color:var(--brand);box-shadow:inset 0 0 0 2px var(--brand);background:var(--soft)}
+button small,.muted{color:var(--ink2);font-size:13px}button b.big{font-size:26px;display:block;line-height:1.2}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.work{display:grid;grid-template-columns:270px minmax(0,1fr);gap:14px;align-items:start}
+.list{max-height:760px;overflow:auto;padding:8px}.list button{display:block;width:100%;margin-bottom:6px}
+.done{float:right;color:var(--brand);font-weight:700}
+.answer{font-size:18px;margin:0 0 4px}
+svg{display:block;width:100%;height:auto}text{fill:var(--ink2);font-size:12px}text.v{fill:var(--ink)}
+.map{max-height:440px;background:var(--land);border-radius:8px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0;font-size:13px;color:var(--ink2)}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}
+.alert{border-left:4px solid var(--new);background:var(--card);padding:8px 12px;margin:10px 0;border-radius:4px}
+blockquote{margin:8px 0;padding:10px 14px;background:var(--land);border-radius:8px;white-space:pre-wrap;max-height:220px;overflow:auto;font-size:14px}
+.choice{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+textarea{width:100%;min-height:54px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:13px}dt{color:var(--ink2)}dd{margin:0;overflow-wrap:anywhere}
+select,input[type=search]{font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;max-width:100%}
+@media(max-width:800px){.two,.work{grid-template-columns:1fr}.list{max-height:230px}}
+</style>
+</head>
+<body>
+<header>
+<h1>O que o relatório diz bate com o que o satélite mostra?</h1>
+<p>Comparação, filial por filial ou auditoria por auditoria, dentro do imóvel do CAR que contém a coordenada citada. Uso local: contém trechos dos relatórios.</p>
+</header>
+<main id="main"></main>
+<script>
+const D=__DATA__;
+const $=s=>document.querySelector(s);
+const num=(v,d=0)=>v==null?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const Q={
+ '4.4':{ask:'Houve desmatamento no imóvel?',sub:'Critério 4.4 · desmatamento medido pelo PRODES/INPE desde 2017',yes:'com desmatamento',no:'sem desmatamento',what:'ha desmatados',dec:1},
+ '4.2':{ask:'Houve fogo no imóvel?',sub:'Queima (indicador 4.2.1) · focos de calor do INPE no ano da auditoria e no anterior',yes:'com focos de calor',no:'sem focos de calor',what:'focos de calor',dec:0}};
+const VERDICT={nega:'o texto declara que não houve',afirma:'o texto só afirma conformidade ou proibição, sem dizer o que foi visto',reconhece:'o texto reconhece o problema ou registra não conformidade',nao_declara:'o texto não diz se houve'};
+const GROUPS=[
+ ['olhar','nega','sinal','Para conferir primeiro','O relatório declara que não houve e há sinal no satélite'],
+ ['afirma','afirma','sinal','Só conformidade, com sinal','O relatório afirma cumprir sem descrever o que viu e há sinal'],
+ ['nc','reconhece','sinal','Os dois apontam problema','O relatório reconhece e há sinal'],
+ ['nd','nao_declara','sinal','Relatório calado, com sinal','O texto não diz se houve e há sinal'],
+ ['resto',null,'sem_sinal','Sem sinal no satélite','Nada foi detectado dentro do imóvel'],
+ ['falta',null,'sem_imovel','Ainda sem imóvel','Há coordenada, mas o CAR não foi consultado ou não tem imóvel no ponto']];
+const S={q:'4.4',g:'olhar',i:0,p:null,own:false,u:D.members.length?'fil':'aud',grp:'',find:''};
+const LIMIT=200,fil=()=>S.u==='fil';
+const NAMES=[...new Set(D.members.map(c=>c.group))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+GROUPS.push(['semcoord',null,'sem_coordenada','Sem coordenada','O relatório cita a fazenda, mas não informa a posição']);
+let marks={};try{marks=JSON.parse(localStorage.getItem('confronto2')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('confronto2',JSON.stringify(marks))}catch(e){}};
+const short=t=>{const m=t.split(', ');return m.length>2?`${m[0]} e mais ${m.length-1} municípios`:t};
+const pool=()=>fil()?D.members:D.cases;
+const scope=()=>pool().filter(c=>c.criterion===S.q&&(!S.own||c.location!=='emprestada')&&(!fil()||!S.grp||c.group===S.grp));
+const inGroup=(c,g)=>g[2]==='sinal'?c.evidence==='sinal'&&c.status===g[1]:c.evidence===g[2];
+const cases=()=>scope().filter(c=>inGroup(c,GROUPS.find(g=>g[0]===S.g))&&(!fil()||!S.find||c.farm.toLowerCase().includes(S.find.toLowerCase()))).sort((a,b)=>b.value-a.value||String(a.farm).localeCompare(String(b.farm),'pt-BR'));
+const first=c=>S.q==='4.4'?2017:c.year-1;
+const series=(p,c)=>(S.q==='4.4'?p.prodes:p.fires)||{};
+const within=(p,c)=>Object.entries(series(p,c)).reduce((t,[y,v])=>t+(+y>=first(c)&&+y<=c.year?v:0),0);
+
+function years(p,c){
+  const ys=[2017,2018,2019,2020,2021,2022,2023,2024,2025],v=ys.map(y=>series(p,c)[y]||0),max=Math.max(...v,1);
+  return `<svg viewBox="0 0 450 132" role="img" aria-label="Valor por ano">`+ys.map((y,i)=>{const on=y>=first(c)&&y<=c.year,h=v[i]/max*90;
+    return `<g><title>${y}: ${num(v[i],Q[S.q].dec)} ${Q[S.q].what}</title><rect x="${i*50+8}" y="${108-h}" width="34" height="${Math.max(h,1)}" rx="3" fill="${on?(S.q==='4.4'?'var(--new)':'var(--fire)'):'var(--line)'}"/>${v[i]?`<text class="v" x="${i*50+25}" y="${102-h}" text-anchor="middle">${num(v[i])}</text>`:''}<text x="${i*50+25}" y="126" text-anchor="middle">${y}</text></g>`}).join('')+'</svg>'+
+   `<p class="muted" style="margin:2px 0 0">Barras coloridas: período que conta para esta auditoria (${first(c)} a ${c.year}).</p>`;
+}
+function map(p,c){
+  const [x0,y0,x1,y1]=p.box,pad=Math.max(x1-x0,y1-y0)*.12+.004,k=Math.cos((y0+y1)/2*Math.PI/180);
+  const d=r=>'M'+r.map(([x,y])=>`${(x*k).toFixed(4)} ${(-y).toFixed(4)}`).join('L')+'Z';
+  const fill=(test,color)=>{const path=p.cleared.filter(([y])=>test(y)).map(([,r])=>d(r)).join('');return path?`<path d="${path}" fill="${color}"/>`:''};
+  const w=(x1-x0+2*pad)*k,h=y1-y0+2*pad,r=Math.max(w,h)/130;
+  const fires=S.q==='4.2'?p.points.filter(q=>q[2]>=first(c)&&q[2]<=c.year).map(q=>`<circle cx="${q[0]*k}" cy="${-q[1]}" r="${r}" fill="var(--fire)"/>`).join(''):'';
+  return `<svg class="map" viewBox="${(x0-pad)*k} ${-(y1+pad)} ${w} ${h}" role="img" aria-label="Mapa do imóvel">${S.q==='4.4'?fill(y=>y<first(c)||y>c.year,'var(--line)')+fill(y=>y>=first(c)&&y<=c.year,'var(--new)'):''}<path d="${p.rings.map(d).join('')}" fill="none" fill-rule="evenodd" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/>${fires}</svg>`+
+  '<div class="legend"><span><i style="background:var(--ink)"></i>limite do imóvel (CAR de hoje)</span>'+(S.q==='4.4'?`<span><i style="background:var(--new)"></i>desmatado entre ${first(c)} e ${c.year}</span><span><i style="background:var(--line)"></i>desmatado em outros anos</span>`:`<span><i style="background:var(--fire)"></i>foco de calor entre ${first(c)} e ${c.year}</span>`)+'</div>';
+}
+function alerts(p,c){
+  const a=[];
+  if(p.created&&+p.created.slice(0,4)>c.year)a.push(`Este cadastro foi criado em ${p.created.slice(0,4)}, depois da auditoria.`);
+  if(p.matches>1)a.push(`Há ${p.matches} cadastros sobrepostos neste ponto; mostro o ativo de menor área.`);
+  if(c.location==='emprestada')a.push(c.farm?'O relatório desta auditoria não informa a coordenada da filial: ela vem de outra auditoria do mesmo certificado.':'Esta auditoria não traz coordenada: os imóveis vêm de outra auditoria do mesmo certificado, e o grupo pode ter mudado de fazendas.');
+  if(c.farm)a.push('O nome e a posição da filial foram lidos por programa: confira em '+esc(c.report)+'.');
+  if(p.status!=='AT')a.push(`Cadastro com situação ${p.status} (não está ativo).`);
+  if(p.mapped_ha>50000||p.mapped_ha<100)a.push(`Área de ${num(p.mapped_ha)} ha: confira se é mesmo a fazenda auditada.`);
+  return a.length?'<div class="alert"><b>Antes de citar este caso</b><br>'+a.join('<br>')+'</div>':'';
+}
+function detail(c){
+  if(!c)return '<div class="card">Nada neste grupo.</div>';
+  const list=c.parcels.map(k=>D.parcels[k]).filter(Boolean).sort((a,b)=>within(b,c)-within(a,c));
+  const p=list.find(x=>x.code===S.p)||list[0],q=Q[S.q],m=marks[c.id]||{};
+  if(!p)return c.farm?`<div class="card"><p class="answer"><b>${esc(c.farm)}</b></p><p class="muted">${esc(c.group)} · auditoria de ${c.year}${c.places?' · '+esc(c.places):''}</p><p>${c.coordinates?`Coordenada ${esc(c.coordinates)}, ainda sem imóvel do CAR: rode o atualizar_mapas.bat.`:'O relatório não informa a posição desta filial.'}</p><p>No relatório que a ampara, ${VERDICT[c.status]}.</p><p class="muted">Lista de unidades: ${esc(c.report)}</p><blockquote>${esc(c.passage)||'O programa não separou nenhum trecho. Abra o PDF.'}</blockquote></div>`:'<div class="card">Sem imóvel no CAR para esta auditoria.</div>';
+  const v=within(p,c);
+  return `<div class="card">
+  <p class="muted" style="margin:0">${c.farm?`<b>Filial: ${esc(c.farm)}</b> · `:''}${esc(c.group)} · auditoria de ${c.year} · ${esc(c.places)}</p>
+  <p class="answer">${v?`O satélite registra <b>${num(v,q.dec)} ${q.what}</b> dentro deste imóvel entre ${first(c)} e ${c.year}.`:`O satélite não registra ${q.what.replace('ha desmatados','desmatamento')} neste imóvel entre ${first(c)} e ${c.year}.`}</p>
+  <p class="muted" style="margin-top:0">${c.farm?'No relatório da matriz, que ampara esta filial,':'No relatório,'} ${VERDICT[c.status]}.</p>
+  ${list.length>1?'<div class="choice">'+list.map((x,i)=>`<button data-p="${x.code}" aria-pressed="${x===p}">Imóvel ${i+1} <small>${num(within(x,c),q.dec)} ${q.what}</small></button>`).join('')+'</div>':''}
+  ${alerts(p,c)}
+  <div class="two"><div>${map(p,c)}</div><div><p style="margin:0 0 6px"><b>Ano a ano, neste imóvel</b></p>${years(p,c)}
+  <dl style="margin-top:14px"><dt>CAR</dt><dd>${esc(p.code)}</dd><dt>Área</dt><dd>${num(p.mapped_ha)} ha</dd><dt>Criado em</dt><dd>${esc(p.created.split('-').reverse().join('/'))}</dd></dl></div></div>
+  <p style="margin:18px 0 0"><b>O que o relatório escreveu</b> <span class="muted">${esc(c.sources)}</span></p>
+  <blockquote>${esc(c.passage)||'O programa não separou nenhum trecho. Abra o PDF.'}</blockquote>
+  <p style="margin:14px 0 0"><b>Lendo o trecho, o que o relatório diz?</b></p>
+  <div class="choice">${[['nega','Declara que não houve'],['afirma','Só afirma conformidade ou proibição'],['reconhece','Reconhece ou não conforme'],['nao_declara','Não diz']].map(([k,l])=>`<button data-mark="${k}" aria-pressed="${m.v===k}">${l}</button>`).join('')}</div>
+  <textarea id="note" placeholder="Observação (opcional)">${esc(m.obs)}</textarea></div>`;
+}
+function render(){
+  const q=scope(),lent=pool().filter(c=>c.criterion===S.q&&c.location==='emprestada').length,yes=q.filter(c=>c.evidence==='sinal').length,missing=q.filter(c=>c.evidence==='sem_imovel').length,nowhere=q.filter(c=>c.evidence==='sem_coordenada').length,compared=q.length-missing-nowhere,list=cases();
+  const what=fil()?'filiais (uma por auditoria)':'auditorias';
+  S.i=Math.min(S.i,Math.max(list.length-1,0));
+  const marked=Object.values(marks).filter(m=>m.v).length;
+  $('#main').innerHTML=`<h2 style="margin-top:0"><b>1</b>Escolha o que comparar e a pergunta</h2>
+  <div class="two" style="margin-bottom:12px"><button data-u="fil" aria-pressed="${fil()}"><strong>Filial por filial</strong><br><small>Cada fazenda citada, com o que diz o relatório da matriz</small></button><button data-u="aud" aria-pressed="${!fil()}"><strong>Auditoria por auditoria</strong><br><small>Só as fazendas com coordenada, somadas por auditoria</small></button></div>
+  <div class="two">${Object.entries(Q).map(([k,x])=>`<button data-q="${k}" aria-pressed="${k===S.q}"><strong>${x.ask}</strong><br><small>${x.sub}</small></button>`).join('')}</div>
+  <h2><b>2</b>Veja o resumo</h2>
+  ${fil()?`<p><label>Grupo <select id="grp"><option value="">Todos os grupos (${NAMES.length})</option>${NAMES.map(n=>`<option${n===S.grp?' selected':''}>${esc(n)}</option>`).join('')}</select></label></p>`:''}
+  ${lent?`<p><label><input type="checkbox" data-own="1" ${S.own?'checked':''}> Mostrar só auditorias com coordenada própria (tira ${num(lent)} com localização emprestada de outra auditoria do mesmo certificado)</label></p>`:''}
+  <p>${fil()?`Há ${num(q.length)} ${what}.`:`Em ${num(q.length)} auditorias há localização.`} Em ${num(compared)} há imóvel do CAR para comparar: <b>${num(yes)} ${Q[S.q].yes}</b> e ${num(compared-yes)} ${Q[S.q].no}.${missing?` Outras ${num(missing)} têm coordenada mas não imóvel: rode o atualizar_mapas.bat para consultar o CAR dos locais novos.`:''}${nowhere?` E ${num(nowhere)} não têm coordenada.`:''} Sinal no satélite não prova infração: ${S.q==='4.4'?'a retirada de vegetação pode ter sido autorizada':'o foco pode ter vindo de fora ou não ser queima do produtor'}.</p>
+  <div class="groups">${GROUPS.filter(g=>fil()||g[0]!=='semcoord').map(g=>`<button data-g="${g[0]}" aria-pressed="${g[0]===S.g}"><b class="big">${num(q.filter(c=>inGroup(c,g)).length)}</b><strong>${g[3]}</strong><br><small>${g[4]}</small></button>`).join('')}</div>
+  <h2><b>3</b>Abra um caso e registre a sua leitura</h2>
+  <p class="muted">${num(marked)} leitura(s) registrada(s). <button data-export="1">Baixar minhas leituras (CSV)</button></p>
+  ${fil()?`<p><input type="search" id="find" placeholder="Procurar fazenda pelo nome (Enter)" value="${esc(S.find)}"></p>`:''}
+  ${list.length>LIMIT?`<p class="muted">Mostrando ${LIMIT} de ${num(list.length)}: escolha um grupo ou procure pelo nome.</p>`:''}
+  <div class="work"><div class="card list">${list.slice(0,LIMIT).map((c,i)=>`<button data-i="${i}" aria-pressed="${i===S.i}">${marks[c.id]?.v?'<span class="done">✓</span>':''}<strong>${esc(c.farm||short(c.places))}</strong><br><small>${c.farm?esc(c.group)+'<br>':''}${c.year} · ${c.evidence==='sinal'||c.evidence==='sem_sinal'?`${num(c.value,Q[S.q].dec)} ${Q[S.q].what}`:'sem comparação'}${c.parcels.length>1?` em ${c.parcels.length} imóveis`:''}</small></button>`).join('')||'<p class="muted">Vazio.</p>'}</div>${detail(list[S.i])}</div>`;
+}
+function exportCsv(){
+  const head=['farm','group','criterion','year','places','location','status','evidence','value','properties','sources','conclusao_do_auditor','observacao'];
+  const cell=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const rows=[...D.cases,...D.members].filter(c=>marks[c.id]).map(c=>[c.farm,c.group,c.criterion,c.year,c.places,c.location,c.status,c.evidence,c.value,c.parcels.join(' | '),c.sources,marks[c.id].v,marks[c.id].obs].map(cell).join(','));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[head.join(','),...rows].join('\r\n')],{type:'text/csv'}));a.download='minhas_leituras.csv';a.click();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.q||d.u){S.q=d.q||S.q;S.u=d.u||S.u;S.g=GROUPS.find(g=>scope().some(c=>inGroup(c,g)))?.[0]||'olhar';S.i=0;S.p=null}
+  else if(d.g){S.g=d.g;S.i=0;S.p=null}
+  else if(d.i!==undefined){S.i=+d.i;S.p=null}
+  else if(d.p)S.p=d.p;
+  else if(d.mark){const c=cases()[S.i];marks[c.id]={...marks[c.id],v:d.mark};save()}
+  else if(d.export){exportCsv();return}
+  const top=$('.list')?.scrollTop;render();if(top)$('.list').scrollTop=top;
+});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.own)S.own=t.checked;else if(t.id==='grp'){S.grp=t.value;S.g=GROUPS.find(g=>scope().some(c=>inGroup(c,g)))?.[0]||'olhar'}else if(t.id==='find')S.find=t.value;else return;S.i=0;S.p=null;render()});
+document.addEventListener('input',e=>{if(e.target.id==='note'){const c=cases()[S.i];marks[c.id]={...marks[c.id],obs:e.target.value};save()}});
+render();
+</script>
+</body>
+</html>

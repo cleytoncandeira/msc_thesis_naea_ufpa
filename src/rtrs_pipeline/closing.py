@@ -13,6 +13,7 @@ import numpy as np
 import shapely as sh
 
 from .agents import latest
+from .integrity import second_read
 from .storage import read, write
 from .synthesis import digest, require
 
@@ -362,11 +363,7 @@ def build(root, originals):
     )
     matrix = read(checked(s, m, "matrix.csv"))
     blind = read(checked(s, m, "blind.csv"))
-    second = root / "full_review/second_read.csv"
-    require(
-        digest(second) == m["inputs"]["full_review/second_read.csv"],
-        "segunda leitura divergente",
-    )
+    second = second_read(root, s, m)
     br = json.loads(checked(b, bm, "br.json").read_bytes())
     env = json.loads(checked(e, em, "panel.json").read_bytes())
     checks = pages_check(matrix, read(second), br["documents"], originals)

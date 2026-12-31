@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Observatório RTRS</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fcfcfb;--ink:#15211e;--ink2:#54605c;--grid:#e3e2dc;--land:#eeede7;--brand:#0e4f45;
+--c:#2a78d6;--nc:#e34948;--se:#c6c4bb;--na:#e9e8e2;--s1:#2a78d6;--s2:#1baf7a;--fire:#4a3aa7}
+@media(prefers-color-scheme:dark){:root{--bg:#121513;--card:#1a1a19;--ink:#f1f2ee;--ink2:#a9b0ac;--grid:#31332f;--land:#242623;--brand:#0b3b34;
+--c:#3987e5;--nc:#e66767;--se:#55554f;--na:#31332f;--s1:#3987e5;--s2:#199e70;--fire:#9085e9}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--brand);color:#fff;padding:22px 28px 0}header h1{margin:0;font-size:24px;letter-spacing:-.01em}
+header p{margin:2px 0 14px;opacity:.82}nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;border-radius:8px 8px 0 0;color:#fff;padding:9px 16px;font:inherit;cursor:pointer;opacity:.8}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1;font-weight:600}
+main{max-width:1280px;margin:0 auto;padding:22px 24px 60px}section[hidden]{display:none}
+.grid{display:grid;gap:16px;margin-bottom:16px}.k4{grid-template-columns:repeat(4,1fr)}.k2{grid-template-columns:1fr 1fr}.map{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media(max-width:900px){.k4{grid-template-columns:1fr 1fr}.k2,.map{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--grid);border-radius:12px;padding:18px;min-width:0}
+.card h2{margin:0 0 2px;font-size:16px}.sub{color:var(--ink2);margin:0 0 12px;font-size:13px}
+.kpi b{display:block;font-size:34px;line-height:1.15;font-weight:650}.kpi span{color:var(--ink2);font-size:13px}
+svg{display:block;width:100%;height:auto}text{fill:var(--ink2);font-size:12px}text.v{fill:var(--ink)}
+.axis{stroke:var(--grid);stroke-width:1}
+.bar{display:flex;gap:2px;height:30px;border-radius:4px;overflow:hidden}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:8px 0;color:var(--ink2);font-size:13px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tools{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:10px}
+.tools label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+select{max-width:100%}button.b,select{font:inherit;border:1px solid var(--grid);background:var(--card);color:var(--ink);border-radius:7px;padding:5px 11px;cursor:pointer}
+input[type=range]{accent-color:var(--s1);width:210px}
+#map{background:var(--bg);border-radius:8px;cursor:grab;touch-action:none}
+#map text{font-size:var(--fs,14px);paint-order:stroke;stroke:var(--card);stroke-width:3px;vector-effect:non-scaling-stroke;pointer-events:none}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--grid);padding:5px 8px;text-align:right}th:first-child,td:first-child{text-align:left}
+.txt th,.txt td{text-align:left}th{color:var(--ink2);font-weight:500}.scroll{overflow:auto}
+#tip{position:fixed;pointer-events:none;background:#111c19;color:#fff;border-radius:7px;padding:7px 10px;font-size:12px;display:none;max-width:280px;z-index:9;white-space:pre-line}
+.warn{border-left:4px solid var(--nc)}
+</style>
+</head>
+<body>
+<header>
+<h1>Observatório RTRS</h1>
+<p>Auditorias de certificação de soja responsável: o que os relatórios registram, todos os municípios do Brasil e o piloto de Sorriso e Nova Mutum (MT).</p>
+<nav id="nav"></nav>
+</header>
+<main id="main"></main>
+<div id="tip"></div>
+<script>
+const D=__DATA__;
+const $=(s,e=document)=>e.querySelector(s), doc=D.doc, G=D.geo;
+const num=(v,d=0)=>v==null?'—':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const card=(title,sub,body,cls='')=>`<div class="card ${cls}"><h2>${title}</h2><p class="sub">${sub}</p>${body}</div>`;
+const legend=items=>'<div class="legend">'+items.map(([c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')+'</div>';
+const states=[['var(--c)','Conforme (C)'],['var(--nc)','Não conforme (NC)'],['var(--se)','Sem evidência (SE)'],['var(--na)','Não se aplica']];
+const stack=r=>{const k=['C','NC','SE','NA'],t=k.reduce((a,x)=>a+ +r[x],0);return '<div class="bar">'+k.map((x,i)=>+r[x]?`<div style="flex:${r[x]};background:${states[i][0]}" data-tip="${states[i][1]}: ${num(r[x])} (${num(100*r[x]/t,1)}%)"></div>`:'').join('')+'</div>'};
+const table=(head,rows)=>'<div class="scroll"><table><tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')+'</table></div>';
+
+/* Síntese */
+function dots(){
+  const rows=doc.sensitivity.filter(r=>r.scenario==='sem repetidas'),x=v=>40+(v+100)*3.1;
+  return '<svg viewBox="0 0 680 160" role="img" aria-label="Saldo conforme a regra para SE">'+[-100,-50,0,50,100].map(v=>`<line class="axis" x1="${x(v)}" x2="${x(v)}" y1="8" y2="132"/><text x="${x(v)}" y="150" text-anchor="middle">${v}</text>`).join('')+
+  rows.map((r,i)=>{const y=28+i*42,v=+r.score;return `<text x="${x(-100)}" y="${y-9}">${esc(r.rule)}</text><line x1="${x(0)}" x2="${x(v)}" y1="${y+5}" y2="${y+5}" stroke="var(--s1)" stroke-width="2"/><circle cx="${x(v)}" cy="${y+5}" r="6" fill="var(--s1)"/><text class="v" x="${x(v)+(v<0?-10:10)}" y="${y+9}" text-anchor="${v<0?'end':'start'}">${num(v,2)}</text>`}).join('')+'</svg>';
+}
+function overview(){
+  const s=doc.summary;
+  return '<div class="grid k4">'+[[num(s.observed_balance,2),`saldo C − NC (−100 a 100)<br>IC 95%: ${num(s.ci[0],1)} a ${num(s.ci[1],1)}`],[num(s.coverage_pct,1)+'%','cobertura: posições com C ou NC'],[s.audits_unique,`auditorias sem repetição (de ${s.audits})`],[num(s.events_distinct_unique_audits),'registros distintos de não conformidade']].map(([v,l])=>`<div class="card kpi"><b>${v}</b><span>${l}</span></div>`).join('')+'</div>'+
+  card('O que os relatórios permitem afirmar',`${num(Object.values(s.states).reduce((a,b)=>a+b))} posições = auditorias únicas × 28 critérios`,stack(s.states)+legend(states))+
+  '<div class="grid k2" style="margin-top:16px">'+card('A regra para "sem evidência" muda o sinal','Saldo do mesmo conjunto sob três convenções',dots())+
+  card('Como ler',"Limites que acompanham qualquer número deste painel",`<ul><li>Acurácia da classificação <b>não medida</b>: ${s.blind_labelled} de ${s.blind} posições cegas rotuladas.</li><li>SE é falta de evidência no relatório, não infração.</li><li>Os intervalos refletem variação entre auditorias, não erro de classificação.</li><li>Versões 3.1 e 4.0 da norma não são diretamente comparáveis.</li></ul>`,'warn')+'</div>';
+}
+
+/* Tempo e grupos */
+function series(key,lo,hi,fmt,ci){
+  const Y=doc.years,x=i=>60+i*76,y=v=>190-(v-lo)/(hi-lo)*170;
+  const ticks=[0,1,2,3,4].map(i=>lo+i*(hi-lo)/4);
+  return '<svg viewBox="0 0 660 225" role="img">'+ticks.map(t=>`<line class="axis" x1="34" x2="640" y1="${y(t)}" y2="${y(t)}"/><text x="28" y="${y(t)+4}" text-anchor="end">${num(t)}</text>`).join('')+
+  `<line x1="${x(5.5)}" x2="${x(5.5)}" y1="10" y2="195" stroke="var(--ink2)" stroke-dasharray="4 4"/><text x="${x(5.5)-6}" y="16" text-anchor="end">norma 3.1</text><text x="${x(5.5)+6}" y="16">4.0</text>`+
+  Y.map((r,i)=>{const v=+r[key],whisk=ci&&r.ci?`<line x1="${x(i)}" x2="${x(i)}" y1="${y(Math.max(lo,r.ci[0]))}" y2="${y(Math.min(hi,r.ci[1]))}" stroke="var(--s1)" stroke-width="2" opacity=".45"/>`:'';
+    return whisk+`<circle cx="${x(i)}" cy="${y(v)}" r="6" fill="var(--s1)" stroke="var(--card)" stroke-width="2" data-tip="${r.year} · norma ${r.version}\n${r.audits} auditorias\n${fmt(v)}${ci&&r.ci?`\nIC 95%: ${num(r.ci[0],1)} a ${num(r.ci[1],1)}`:''}"/><text x="${x(i)}" y="212" text-anchor="middle">${r.year}</text>`}).join('')+'</svg>';
+}
+function time(){
+  const max=Math.max(...doc.groups.map(g=>g.distinct_events));
+  return '<div class="grid k2">'+card('Saldo observado por ano','Ponto e IC 95% (reamostragem de auditorias). Não ler como tendência.',series('observed_balance',-100,100,v=>'saldo '+num(v,1),true))+
+  card('Cobertura por ano','Parcela das posições com C ou NC (%)',series('coverage_pct',0,60,v=>num(v,1)+'% de cobertura'))+'</div>'+
+  card('Grupos com mais registros de não conformidade','Dez maiores, por marca (pode reunir empresa e grupos de produtores). Mais registros não indica pior desempenho: depende do número de auditorias e da cobertura.',
+  table(['Grupo','Auditorias','Registros','','Cobertura'],doc.groups.map(g=>[esc(g.group),g.audits,num(g.distinct_events),`<div style="width:260px;height:12px"><div style="height:12px;border-radius:0 4px 4px 0;background:var(--s1);width:${100*g.distinct_events/max}%"></div></div>`,num(g.coverage_pct,1)+'%'])));
+}
+
+/* Fazendas e entorno */
+const F=D.farms, FYR=F.years, P={site:0,radius:10,year:2024};
+const inR=s=>s.prodes[P.radius];
+const total=a=>a.reduce((x,y)=>x+y,0);
+const share=(s,km)=>s.prodes[km]?100*total(s.prodes[km])/(Math.PI*km*km*100):null;
+const avg=v=>v.length?total(v)/v.length:null;
+const meanSeries=get=>{const v=F.sites.map(get).filter(Boolean);return {n:v.length,values:v.length?FYR.map((_,i)=>avg(v.map(x=>x[i]))):null}};
+const valid=()=>F.sites.map((_,i)=>i).sort((a,b)=>(share(F.sites[b],P.radius)??-1)-(share(F.sites[a],P.radius)??-1));
+function compare(title,sub,own,mean,unit,auditYears){
+  if(!own)return card(title,sub,'<p><b>Sem dado para este local.</b> Rode <code>atualizar_mapas.bat</code> no Windows para baixar o PRODES desta região. Ausência de dado não é ausência de desmatamento.</p>');
+  const max=Math.max(...own,...(mean.values||[0]),1),x=i=>58+i*66,y=v=>170-v/max*150;
+  return card(title,sub,legend([['var(--c)','este local'],['var(--ink)',`média de ${mean.n} locais`]])+'<svg viewBox="0 0 660 215">'+
+  [0,.5,1].map(t=>`<line class="axis" x1="52" x2="650" y1="${y(t*max)}" y2="${y(t*max)}"/><text x="46" y="${y(t*max)+4}" text-anchor="end">${num(t*max,max<5?1:0)}</text>`).join('')+
+  own.map((v,i)=>`<rect x="${x(i)}" y="${y(v)}" width="40" height="${170-y(v)}" rx="3" fill="var(--c)" data-tip="${FYR[i]} · este local: ${num(v,1)} ${unit}${mean.values?`\nmédia: ${num(mean.values[i],1)} ${unit}`:''}"/><text x="${x(i)+20}" y="187" text-anchor="middle">${FYR[i]}</text>${auditYears.includes(FYR[i])?`<text class="v" x="${x(i)+20}" y="205" text-anchor="middle">▲ auditoria</text>`:''}`).join('')+
+  (mean.values?`<polyline fill="none" stroke="var(--ink)" stroke-width="2" points="${mean.values.map((v,i)=>(x(i)+20)+','+y(v)).join(' ')}"/>`+mean.values.map((v,i)=>`<circle cx="${x(i)+20}" cy="${y(v)}" r="3.5" fill="var(--ink)"/>`).join(''):'')+'</svg>');
+}
+function profile(site){
+  const R=F.radii,mean=R.map(km=>{const v=F.sites.map(s=>share(s,km)).filter(v=>v!=null);return {n:v.length,v:avg(v)}});
+  const own=R.map(km=>share(site,km)),max=Math.max(...own.filter(v=>v!=null),...mean.map(m=>m.v||0),.1),x=i=>70+i*130,y=v=>170-v/max*150;
+  const line=(v,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${v.map((q,i)=>q==null?'':x(i)+','+y(q)).join(' ')}"/>`+v.map((q,i)=>q==null?'':`<circle cx="${x(i)}" cy="${y(q)}" r="5" fill="${c}" data-tip="até ${R[i]} km: ${num(q,2)}%"/>`).join('');
+  return card('Desmatamento conforme a distância','Parte da área do círculo desmatada entre 2017 e 2025, do raio de 1 km ao de 50 km.',legend([['var(--c)','este local'],['var(--ink)','média dos locais com dado']])+'<svg viewBox="0 0 660 200">'+[0,.5,1].map(t=>`<line class="axis" x1="52" x2="640" y1="${y(t*max)}" y2="${y(t*max)}"/><text x="46" y="${y(t*max)+4}" text-anchor="end">${num(t*max,1)}%</text>`).join('')+line(own,'var(--c)')+line(mean.map(m=>m.v),'var(--ink)')+R.map((km,i)=>`<text x="${x(i)}" y="193" text-anchor="middle">${km} km</text>`).join('')+'</svg>'+
+  table(['Raio','Este local','Média','Locais na média'],R.map((km,i)=>[`até ${km} km`,own[i]==null?'sem dado':num(own[i],2)+'%',mean[i].v==null?'sem dado':num(mean[i].v,2)+'%',mean[i].n])));
+}
+function localMap(s){
+  const k=Math.cos(s.lat*Math.PI/180),R=P.radius,dx=R/(111.32*k),dy=R/110.57,m=1.25;
+  const box=[s.lon-dx*m,-s.lat-dy*m,2*dx*m,2*dy*m],hit=b=>b[0]<=box[0]+box[2]&&b[2]>=box[0]&&-b[3]<=box[1]+box[3]&&-b[1]>=box[1];
+  const d=r=>'M'+r.map(p=>p[0]+' '+(-p[1])).join('L')+'Z', year=P.year-FYR[0];
+  const polys=F.polygons.filter(p=>p[0]<=P.year&&hit(p[1])).map(p=>`<path d="${d(p[2])}" fill="${p[0]===P.year?'var(--nc)':'#e8a33d'}" data-tip="desmatamento PRODES de ${p[0]}"/>`).join('');
+  const mesh=F.mesh?Object.values(F.mesh).map(q=>`<path d="${q}" fill="none" stroke="var(--ink2)" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join(''):'';
+  const dot=dx/45;
+  return `<svg viewBox="${box[0]*k} ${box[1]} ${box[2]*k} ${box[3]}" style="max-height:70vh;background:var(--land);border-radius:8px" role="img" aria-label="Entorno do local ${s.id}"><g transform="scale(${k} 1)">${mesh}${polys}`+
+  s.points[year].map(p=>`<ellipse cx="${p[0]}" cy="${-p[1]}" rx="${dot*.45}" ry="${dot*.45*k}" fill="var(--fire)" opacity=".8"/>`).join('')+
+  F.radii.filter(r=>r<=R).map(r=>`<ellipse cx="${s.lon}" cy="${-s.lat}" rx="${r/(111.32*k)}" ry="${r/110.57}" fill="none" stroke="var(--ink)" stroke-width="${r===R?2.5:1}" stroke-dasharray="${r===R?'':'5 4'}" vector-effect="non-scaling-stroke"/>`).join('')+
+  `<ellipse cx="${s.lon}" cy="${-s.lat}" rx="${dot}" ry="${dot*k}" fill="var(--c)" stroke="var(--card)" stroke-width="2" vector-effect="non-scaling-stroke"/></g></svg>`+
+  legend([['var(--c)','local citado na auditoria'],['#e8a33d',`desmatado de ${FYR[0]} até ${P.year-1}`],['var(--nc)',`desmatado em ${P.year}`],['var(--fire)',`foco de calor em ${P.year}`]]);
+}
+function ndviSite(s){
+  if(!s.ndvi)return card('NDVI (vigor da vegetação)','Sentinel-2, raio de 1 km',"<p><b>Ainda não baixado para este local.</b> O <code>atualizar_mapas.bat</code> calcula o NDVI de cada local, 2019–2025.</p>");
+  const ids=[...new Set(s.ndvi.map(r=>r[1]))],years=[2019,2020,2021,2022,2023,2024,2025],x=a=>60+(a-2019)*94,y=v=>170-Math.max(0,v)*150;
+  const mean=(season,a)=>avg(F.sites.flatMap(q=>q.ndvi||[]).filter(r=>r[1]===season&&r[0]===a).map(r=>r[3]));
+  return card('NDVI (vigor da vegetação)','Sentinel-2, raio de 1 km. Linha cheia: este local; tracejada: média dos locais. Varia com cultivo e chuva; sozinho não indica desmatamento.',
+  legend(ids.map((n,i)=>[i?'var(--s2)':'var(--s1)',n]))+'<svg viewBox="0 0 660 200">'+[0,.25,.5,.75,1].map(v=>`<line class="axis" x1="44" x2="640" y1="${y(v)}" y2="${y(v)}"/><text x="38" y="${y(v)+4}" text-anchor="end">${num(v,2)}</text>`).join('')+
+  ids.map((n,i)=>{const c=i?'var(--s2)':'var(--s1)',o=s.ndvi.filter(r=>r[1]===n);return `<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${o.map(r=>x(r[0])+','+y(r[3])).join(' ')}"/>`+o.map(r=>`<circle cx="${x(r[0])}" cy="${y(r[3])}" r="4.5" fill="${c}" data-tip="${r[2]}: NDVI ${num(r[3],2)}"/>`).join('')+`<polyline fill="none" stroke="${c}" stroke-width="1.5" stroke-dasharray="5 4" points="${years.map(a=>[a,mean(n,a)]).filter(q=>q[1]!=null).map(q=>x(q[0])+','+y(q[1])).join(' ')}"/>`}).join('')+years.map(a=>`<text x="${x(a)}" y="193" text-anchor="middle">${a}</text>`).join('')+'</svg>');
+}
+function farmsPage(){
+  if(!F.sites.length)return card('Nenhum local citado','Os relatórios analisados não trazem coordenadas.','');
+  const s=F.sites[P.site],R=P.radius,own=inR(s),mean=meanSeries(inR),pct=share(s,R);
+  const others=F.sites.map(q=>share(q,R)).filter(v=>v!=null),m=avg(others);
+  const covered=F.sites.filter(q=>q.prodes[R]).length;
+  const sentence=pct==null?`Ainda não há dado de desmatamento (PRODES) para o entorno deste local.`:
+    `Entre ${FYR[0]} e ${FYR.at(-1)}, <b>${num(total(own),0)} ha</b> foram desmatados num raio de ${R} km, <b>${num(pct,2)}%</b> da área do círculo. A média de ${others.length} locais com dado é ${num(m,2)}%: este local está <b>${pct>m*1.1?'acima':pct<m*0.9?'abaixo':'perto'}</b> da média.`;
+  const muni={};F.sites.forEach(q=>{const o=muni[q.code]||(muni[q.code]={name:q.mun,uf:q.uf,sites:[],code:q.code});o.sites.push(q)});
+  return `<div class="card warn" style="margin-bottom:16px"><p style="margin:0"><b>Como ler:</b> 1) escolha um local citado em auditoria; 2) escolha o raio; 3) compare as barras (este local) com a linha preta (média). <b>${F.sites.length} locais</b> em <b>${Object.keys(muni).length} municípios</b>; desmatamento disponível para ${covered} deles neste raio. O ponto não é o limite da fazenda e a proximidade não prova que o produtor desmatou.</p></div>`+
+  `<div class="tools">Local <select id="site">${valid().map(i=>{const q=F.sites[i];return `<option value="${i}" ${i===P.site?'selected':''}>${q.id} · ${esc(q.mun)}/${q.uf} · ${q.audits} auditoria(s)${q.prodes[R]?'':' · sem PRODES'}</option>`}).join('')}</select> Raio ${F.radii.map(r=>`<button class="b" data-radius="${r}" aria-pressed="${r===R}" style="${r===R?'background:var(--brand);color:#fff':''}">${r} km</button>`).join('')}</div>`+
+  `<div class="card" style="margin-bottom:16px"><p style="margin:0;font-size:17px">${s.id} · ${esc(s.mun)}/${s.uf}. ${sentence}</p></div>`+
+  '<div class="grid k2">'+card(`Mapa do entorno · ${P.year}`,'Mova o ano para ver o desmatamento acumular.',`<div class="tools">Ano <input type="range" id="pyear" min="${FYR[0]}" max="${FYR.at(-1)}" value="${P.year}"><b>${P.year}</b></div>`+localMap(s))+
+  '<div>'+compare(`Desmatamento novo por ano · até ${R} km`,'Hectares de incremento PRODES dentro do círculo.',own,mean,'ha',s.years)+'<div style="height:16px"></div>'+
+  compare(`Focos de calor por ano · até ${R} km`,'Detecções do satélite de referência do INPE.',s.fires[R],meanSeries(q=>q.fires[R]),'focos',s.years)+'</div></div>'+
+  '<div class="grid k2">'+profile(s)+ndviSite(s)+'</div>'+
+  card('Todos os municípios com soja certificada citada',`Médias dos locais de cada município, até ${R} km, ${FYR[0]}–${FYR.at(-1)}. Clique para abrir o local de maior desmatamento.`,
+  table(['Município','UF','Locais','Desmatado (% do círculo)','Focos por local'],Object.values(muni).map(o=>{const v=o.sites.map(q=>share(q,R)).filter(v=>v!=null);return {o,v:avg(v)}}).sort((a,b)=>(b.v??-1)-(a.v??-1)).map(({o,v})=>{const best=o.sites.slice().sort((a,b)=>(share(b,R)??-1)-(share(a,R)??-1))[0];return [`<a href="#" data-site="${F.sites.indexOf(best)}" style="color:inherit">${esc(o.name)}</a>`,o.uf,o.sites.length,v==null?'sem dado':num(v,2)+'%',num(avg(o.sites.map(q=>total(q.fires[R]))),0)]})))+
+  `<p class="sub">${F.audits_located} auditorias têm coordenada no texto; as demais não aparecem aqui. Nomes dos titulares estão em locais.csv, na pasta do painel.</p>`;
+}
+
+/* Território */
+const VARS=[['planted_ha','Soja plantada (ha)','IBGE/PAM'],['tonnes','Produção de soja (t)','IBGE/PAM'],['kg_ha','Rendimento (kg/ha)','IBGE/PAM'],['native_ha','Formações nativas (ha)','MapBiomas col. 11'],['soy_map_ha','Soja mapeada (ha)','MapBiomas col. 11'],['water_ha','Água superficial (ha)','MapBiomas col. 11'],['fires','Focos detectados','INPE, satélite de referência'],['prodes_ha','Incremento PRODES (ha)','INPE/TerraBrasilis']];
+function multiple([key,title,source]){
+  const rows=G.annual.filter(r=>r[key]!=null),years=[...new Set(rows.map(r=>r.year))].sort((a,b)=>a-b),max=Math.max(...rows.map(r=>r[key]))*1.08;
+  const x=y=>64+(y-years[0])/(years.at(-1)-years[0])*520,y=v=>190-v/max*176;
+  return card(title,source,'<svg viewBox="0 0 600 214">'+[0,.5,1].map(t=>`<line class="axis" x1="64" x2="584" y1="${y(t*max/1.08)}" y2="${y(t*max/1.08)}"/><text x="58" y="${y(t*max/1.08)+4}" text-anchor="end">${num(t*max/1.08)}</text>`).join('')+
+  Object.keys(G.places).map((code,i)=>{const s=rows.filter(r=>r.code===code).sort((a,b)=>a.year-b.year),c=i?'var(--s2)':'var(--s1)';
+    return `<polyline fill="none" stroke="${c}" stroke-width="2" points="${s.map(r=>x(r.year)+','+y(r[key])).join(' ')}"/>`+s.map(r=>`<circle cx="${x(r.year)}" cy="${y(r[key])}" r="4" fill="${c}" data-tip="${r.place} · ${r.year}\n${num(r[key])}"/>`).join('')}).join('')+
+  [years[0],years[Math.floor(years.length/2)],years.at(-1)].map(t=>`<text x="${x(t)}" y="208" text-anchor="middle">${t}</text>`).join('')+'</svg>');
+}
+const territory=()=>legend(Object.values(G.places).map((n,i)=>[i?'var(--s2)':'var(--s1)',n]))+'<div class="grid k2">'+VARS.map(multiple).join('')+'</div>';
+
+/* Método */
+function method(){
+  return card('Controles documentais','Conferidos na consolidação',table(['Bloco','Controle','Situação','Detalhe'],doc.checks.map(c=>[c.block,c.check,c.status==='ok'?'✓ ok':'⚠ não medido',c.detail])),'txt')+
+  '<div style="height:16px"></div>'+card('Camadas geográficas recalculadas das fontes brutas','Comparação com a edição territorial anterior. PRODES muda de método de cálculo de área.',table(['Variável','Comparações','Maior diferença','Maior diferença %','Situação'],D.geo_checks.map(c=>[(VARS.find(v=>v[0]===c.variable)||[0,{harvest_ha:'Soja colhida (ha)',mapped_ha:'Área mapeada (ha)'}[c.variable]||c.variable])[1],c.n,num(c.max_abs,2),num(c.max_pct,3)+'%',c.status==='ok'?'✓ ok':'⚠ falha'])))+
+  '<div style="height:16px"></div>'+card('Camada nacional','Todos os municípios; o piloto serve de controle.',table(['Controle','Valor'],[['Municípios',num(BR.quality.municipalities)],['Sem posição (nenhum foco detectado)',BR.quality.without_position],['Focos associados a um município (%)',num(BR.quality.fires_matched_pct,2)],['Auditorias com coordenada no texto',`${BR.quality.units_with_coordinates} de ${BR.quality.audit_units}`],['Municípios citados',BR.quality.municipalities_cited],['Pontos do piloto no município correto',`${BR.quality.pilot_points_ok} de ${BR.quality.pilot_points}`],['Maior diferença no piloto: soja / nativa (ha)',`${num(BR.quality.pilot_max_diff_soy_map_ha,2)} / ${num(BR.quality.pilot_max_diff_native_ha,2)}`],['Maior diferença no piloto: focos',num(BR.quality.pilot_max_diff_fires)]]),'txt')+'<div style="height:16px"></div>'+card('Fontes brutas','SHA-256 (início)',table(['Arquivo','SHA-256'],Object.entries(G.sources).map(([k,v])=>[k,v.slice(0,16)])))+`<p class="sub">Síntese ${doc.summary.synthesis} · resultados ${doc.edition} · território ${G.territory_edition}</p>`;
+}
+
+/* Brasil: todos os municípios */
+const BR=D.br, CY=BR.cover_years, FY=BR.fire_years;
+const MUN=BR.rows.map(([code,name,uf,pos,soy,native,total,fires,audits,points])=>({code,name,uf,pos,soy,native,total,fires,audits,points}));
+const METRICS={
+  soy:['Soja mapeada (ha)',(m,i)=>m.soy[i],'area'],
+  soypct:['Soja no território (%)',(m,i)=>100*m.soy[i]/m.total,'pct'],
+  nat:['Vegetação nativa (%)',(m,i)=>100*m.native[i]/m.total,'pct'],
+  loss:['Perda de vegetação nativa desde 2003 (ha)',(m,i)=>Math.max(0,m.native[3]-m.native[i]),'area'],
+  fires:['Focos detectados no ano',(m,i)=>m.fires[i-3],'area'],
+  audits:['Auditorias que citam coordenada no município',m=>m.audits,'area'],
+  cert:['Soja declarada nas auditorias (ha, estimativa)',(m,i)=>certHa(m.code,i+CY[0]),'area'],
+  certpct:['Soja do município sob auditoria (%, estimativa)',(m,i)=>m.soy[i]?100*certHa(m.code,i+CY[0])/m.soy[i]:0,'share']};
+const N={metric:'soy',year:2025,uf:'',sel:'5107925',cited:false};
+MUN.forEach(m=>{[m.audits,m.points]=D.farms.cited[m.code]||[0,0]});
+const UFS=[...new Set(MUN.map(m=>m.uf))].sort();
+const SCALE=['#f4d9a0','#f2b556','#e2771f','#b04714','#6a250d'];
+function quantiles(v){const s=v.filter(x=>x>0).sort((a,b)=>a-b);return [.2,.4,.6,.8].map(q=>s[Math.floor(q*(s.length-1))]??0)}
+function brMap(){
+  const [label,get,kind]=METRICS[N.metric],i=N.year-CY[0];
+  const all=MUN.map(m=>get(m,i)),cuts=kind==='pct'?[5,20,40,60]:kind==='share'?[1,5,10,25]:quantiles(all),max=Math.max(...all,1);
+  const set=MUN.filter(m=>m.pos&&(!N.uf||m.uf===N.uf));
+  const xs=set.map(m=>m.pos[0]),ys=set.map(m=>m.pos[1]);
+  const x0=Math.min(...xs)-.8,x1=Math.max(...xs)+.8,y0=Math.min(...ys)-.8,y1=Math.max(...ys)+.8;
+  const w=x1-x0,h=y1-y0,unit=Math.max(w,h)/700;
+  const mesh=D.farms.mesh;
+  const dots=mesh?set.map(m=>{const v=get(m,i),cls=cuts.filter(c=>v>c).length;
+    if(N.cited&&!m.audits)return '';
+    return `<path data-mun="${m.code}" d="${mesh[m.code]||''}" fill="${v>0?SCALE[cls]:'var(--na)'}" stroke="${m.audits||m.code===N.sel?'var(--ink)':'var(--card)'}" stroke-width="${m.code===N.sel?3:m.audits?1.4:.3}" vector-effect="non-scaling-stroke" style="cursor:pointer" data-tip="${esc(m.name)} (${m.uf})\n${label}: ${num(v,kind==='pct'||kind==='share'?1:0)}${m.audits?`\n${m.audits} auditoria(s) citam coordenada aqui`:''}"/>`}).join(''):set.map(m=>{const v=get(m,i),cls=cuts.filter(c=>v>c).length,r=kind==='pct'||kind==='share'?3.1:v>0?1.4+7*Math.sqrt(v/max):1;
+    const ring=m.audits?`stroke="var(--ink)" stroke-width="1.4"`:'',hide=N.cited&&!m.audits;
+    return hide?'':`<circle data-mun="${m.code}" cx="${m.pos[0]}" cy="${-m.pos[1]}" r="${(m.code===N.sel?9:r)*unit}" fill="${v>0?SCALE[cls]:'var(--na)'}" ${ring} vector-effect="non-scaling-stroke" style="cursor:pointer" data-tip="${esc(m.name)} (${m.uf})\n${label}: ${num(v,kind==='pct'||kind==='share'?1:0)}${m.audits?`\n${m.audits} auditoria(s) citam coordenada aqui`:''}"/>`}).join('');
+  const lab=kind==='share'?['até 1%','1–5%','5–10%','10–25%','acima de 25%']:kind==='pct'?['até 5%','5–20%','20–40%','40–60%','acima de 60%']:[`até ${num(cuts[0])}`,`até ${num(cuts[1])}`,`até ${num(cuts[2])}`,`até ${num(cuts[3])}`,`acima de ${num(cuts[3])}`];
+  return `<svg id="brmap" viewBox="${x0} ${-y1} ${w} ${h}" style="max-height:74vh" role="img" aria-label="${label} por município">${dots}</svg>`+legend(SCALE.map((c,k)=>[c,lab[k]]).concat([['var(--na)','zero']]));
+}
+function spark(title,years,values){
+  const max=Math.max(...values,1),x=i=>52+i/(years.length-1)*250,y=v=>86-v/max*72;
+  return `<p class="sub" style="margin:10px 0 2px">${title}</p><svg viewBox="0 0 320 104"><line class="axis" x1="52" x2="302" y1="86" y2="86"/><line class="axis" x1="52" x2="302" y1="14" y2="14"/><text x="46" y="18" text-anchor="end">${num(max)}</text><text x="46" y="90" text-anchor="end">0</text><polyline fill="none" stroke="var(--s1)" stroke-width="2" points="${values.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>${values.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="var(--s1)" data-tip="${years[i]}: ${num(v)}"/>`).join('')}<text x="52" y="101">${years[0]}</text><text x="302" y="101" text-anchor="end">${years.at(-1)}</text></svg>`;
+}
+function brazilPage(){
+  const [label,get,kind]=METRICS[N.metric],i=N.year-CY[0],m=MUN.find(x=>x.code===N.sel),q=BR.quality;
+  const top=MUN.filter(x=>(!N.uf||x.uf===N.uf)&&(!N.cited||x.audits)).sort((a,b)=>get(b,i)-get(a,i)).slice(0,15);
+  return `<div class="grid">${certCard()}</div><div class="grid map"><div class="card"><h2>${label} · ${N.year}</h2><p class="sub">${num(q.municipalities)} municípios. ${D.farms.mesh?'Malha municipal do IBGE.':'Malha municipal ainda não baixada (rode atualizar_mapas.bat): cada ponto fica na posição mediana dos focos do município.'} Contorno preto: auditorias citam coordenada ali.</p>
+  <div class="tools"><select id="metric">${Object.entries(METRICS).map(([k,[l]])=>`<option value="${k}" ${k===N.metric?'selected':''}>${l}</option>`).join('')}</select>
+  <select id="uf"><option value="">Brasil</option>${UFS.map(u=>`<option ${u===N.uf?'selected':''}>${u}</option>`).join('')}</select>
+  <input type="range" id="bryear" min="2003" max="2025" value="${N.year}" aria-label="Ano"><b>${N.year}</b>
+  <label><input type="checkbox" id="cited" ${N.cited?'checked':''}>só municípios citados</label></div>${brMap()}</div>
+  <div>${card(`${esc(m.name)} (${m.uf})`,`${m.audits} auditoria(s) · ${m.points} coordenada(s) citada(s)`,
+    `<input id="find" list="munlist" placeholder="Buscar município…" style="width:100%;font:inherit;padding:6px 9px;border:1px solid var(--grid);border-radius:7px;background:var(--card);color:var(--ink)"><datalist id="munlist">${MUN.map(x=>`<option value="${esc(x.name)} (${x.uf})">`).join('')}</datalist>`+
+    spark('Soja mapeada (ha) · MapBiomas',CY,m.soy)+spark('Vegetação nativa (ha) · MapBiomas',CY,m.native)+spark('Focos · INPE',FY,m.fires))}</div></div>`+
+  card('Quinze maiores',`${label} em ${N.year}${N.uf?' · '+N.uf:''}`,table(['Município','UF',label,'Focos no ano','Nativa (%)','Auditorias'],top.map(x=>[`<a href="#" data-mun="${x.code}" style="color:inherit">${esc(x.name)}</a>`,x.uf,num(get(x,i),kind==='pct'||kind==='share'?1:0),num(x.fires[N.year-FY[0]]),num(100*x.native[i]/x.total,1),x.audits])))+
+  `<p class="sub">${D.farms.audits_located} auditorias do acervo têm coordenada no texto. Ausência de contorno não significa que o município não tenha área certificada.</p>`;
+}
+
+/* Peso da certificação na soja plantada */
+const CERT=D.farms.certified, YC=Object.keys(CERT.years).map(Number).sort();
+function certHa(code,year){return CERT.years[year]?.mun[code]||0}
+let certYear=YC.includes(2023)?2023:YC.at(-1);
+function certCard(){
+  const y=CERT.years[certYear],i=certYear-CY[0];
+  const soy=MUN.reduce((a,m)=>a+m.soy[i],0),pct=100*y.ha/soy;
+  const cells=Array.from({length:100},(_,k)=>{const f=Math.max(0,Math.min(1,pct-k)),x=(k%10)*22,yy=Math.floor(k/10)*22;
+    return `<rect x="${x}" y="${yy}" width="20" height="20" rx="3" fill="var(--na)"/>`+(f?`<rect x="${x}" y="${yy}" width="${20*f}" height="20" rx="2" fill="var(--s2)"/>`:'')}).join('');
+  const uf=Object.entries(y.uf).map(([u,ha])=>{const t=MUN.filter(m=>m.uf===u).reduce((a,m)=>a+m.soy[i],0);return [u,ha,t,100*ha/t]}).sort((a,b)=>b[1]-a[1]);
+  const max=Math.max(...uf.map(r=>r[3]),1);
+  const bars=uf.map(([u,ha,t,p],k)=>`<g data-tip="${u} · ${certYear}\nDeclarada nas auditorias: ${num(ha)} ha\nSoja mapeada no estado: ${num(t)} ha\nParcela: ${num(p,1)}%"><text class="v" x="0" y="${k*24+15}">${u}</text><rect x="30" y="${k*24+4}" width="300" height="14" rx="3" fill="var(--na)"/><rect x="30" y="${k*24+4}" width="${Math.max(2,300*p/max)}" height="14" rx="3" fill="var(--s2)"/><text class="v" x="338" y="${k*24+15}">${num(p,1)}%</text><text x="390" y="${k*24+15}">${num(ha/1000)} mil ha</text></g>`).join('');
+  const trend=table(['Ano',...YC],[['Declarada (mil ha)',...YC.map(a=>num(CERT.years[a].ha/1000))],['Parcela da soja do Brasil',...YC.map(a=>num(100*CERT.years[a].ha/MUN.reduce((s,m)=>s+m.soy[a-CY[0]],0),1)+'%')],['Grupos com área',...YC.map(a=>CERT.years[a].groups)]]);
+  return card('Quanto da soja plantada aparece nas auditorias',`Área de soja declarada nos relatórios do ano, comparada com a soja mapeada pelo MapBiomas no mesmo ano.`,
+    `<div class="tools"><label>Ano <select id="certyear">${YC.map(a=>`<option ${a===certYear?'selected':''}>${a}</option>`).join('')}</select></label></div>
+    <div class="grid k2"><div><div class="kpi"><b>${num(pct,1)}%</b><span>${num(y.ha/1e6,2)} de ${num(soy/1e6,1)} milhões de hectares de soja no Brasil</span></div>
+    <p class="sub" style="margin:10px 0 6px">Cada quadrado é 1% da soja do país.</p><svg viewBox="0 0 218 218" style="max-width:260px" role="img" aria-label="${num(pct,1)}% da soja do Brasil">${cells}</svg></div>
+    <div><p class="sub">Parcela por estado. Barra cheia = ${num(max,1)}%.</p><svg viewBox="0 0 470 ${uf.length*24+4}" role="img" aria-label="Parcela por estado">${bars}</svg></div></div>${trend}
+    <p class="sub">É um piso: só ${num(CERT.holders_with_area)} de ${num(CERT.holders)} titulares do acervo têm a área legível, e só entram os relatórios reunidos aqui. A área é a declarada para certificação, não uma medição. Grupos com fazendas em vários municípios têm a área repartida pelas coordenadas citadas${y.unlocated?`; ${num(y.unlocated/1000)} mil ha deste ano não têm coordenada e ficam fora dos estados`:''}.</p>`);
+}
+
+/* Satélite */
+const SAT=D.sat, T={uid:'I01',series:'I01'};
+function ndvi(){
+  if(!SAT)return '';
+  const rows=SAT.parcels.map(p=>{const o=SAT.observations.filter(x=>x.uid===p.uid).sort((a,b)=>a.date<b.date?-1:1);return {p,a:o[0]?.ndvi,b:o[1]?.ndvi}}).filter(r=>r.a!=null&&r.b!=null).sort((u,v)=>v.a-u.a);
+  const x=i=>44+i*(600/rows.length),y=v=>190-v*180;
+  return card('NDVI em duas datas, por parcela','Sentinel-2, 29/07/2024 e 17/09/2024. A queda reflete sobretudo o calendário agrícola e a estação seca; não indica por si desmatamento.',
+  legend([['var(--s1)','julho'],['var(--s2)','setembro']])+'<svg viewBox="0 0 660 215">'+[0,.25,.5,.75,1].map(v=>`<line class="axis" x1="36" x2="650" y1="${y(v)}" y2="${y(v)}"/><text x="30" y="${y(v)+4}" text-anchor="end">${num(v,2)}</text>`).join('')+
+  rows.map((r,i)=>`<g data-parcel="${r.p.uid}" style="cursor:pointer" data-tip="${r.p.uid} · ${r.p.place}\njulho ${num(r.a,2)} · setembro ${num(r.b,2)}"><line x1="${x(i)}" x2="${x(i)}" y1="${y(r.a)}" y2="${y(r.b)}" stroke="var(--se)" stroke-width="2"/><circle cx="${x(i)}" cy="${y(r.a)}" r="4.5" fill="var(--s1)"/><circle cx="${x(i)}" cy="${y(r.b)}" r="4.5" fill="var(--s2)"/></g>`).join('')+`<text x="343" y="210" text-anchor="middle">${rows.length} parcelas, ordenadas pelo NDVI de julho · clique para ver a imagem</text></svg>`);
+}
+function lines(title,sub,rows,key,digits){
+  const data=rows.filter(r=>r[key]!=null),max=Math.max(...data.map(r=>r[key]),1),x=r=>52+((r.year-2017)*12+r.month-1)/107*590,y=v=>150-v/max*134;
+  return card(title,sub,'<svg viewBox="0 0 660 175">'+[0,.5,1].map(t=>`<line class="axis" x1="52" x2="646" y1="${y(t*max)}" y2="${y(t*max)}"/><text x="46" y="${y(t*max)+4}" text-anchor="end">${num(t*max,digits)}</text>`).join('')+
+  [2017,2019,2021,2023,2025].map(a=>`<text x="${x({year:a,month:1})}" y="170">${a}</text>`).join('')+data.map(r=>`<circle cx="${x(r)}" cy="${y(r[key])}" r="3" fill="var(--s1)" data-tip="${r.month}/${r.year}: ${num(r[key],1)}"/>`).join('')+'</svg>');
+}
+function satPage(){
+  if(!SAT)return card('Sem retrato orbital','O painel antigo, origem destes resultados, não foi encontrado.','');
+  const p=SAT.parcels.find(x=>x.uid===T.uid),img=SAT.images[T.uid]||{},obs=SAT.observations.filter(x=>x.uid===T.uid).sort((a,b)=>a.date<b.date?-1:1);
+  const annual=SAT.annual.filter(x=>x.uid===T.uid),series=[...new Set(SAT.monthly.map(x=>x.uid))].sort(),month=SAT.monthly.filter(x=>x.uid===T.series);
+  const fig=(k,l)=>img[k]?`<figure style="margin:0"><img alt="Sentinel-2 ${l}" style="width:100%;border-radius:8px" src="data:image/png;base64,${img[k]}"><figcaption class="sub">${l}</figcaption></figure>`:'';
+  return '<div class="card warn" style="margin-bottom:16px"><p style="margin:0">Análises calculadas em rodada anterior (piloto) e importadas sem recálculo. Cobrem só Sorriso e Nova Mutum: não há imagens dos demais municípios no repositório.</p></div>'+
+  ndvi()+'<div style="height:16px"></div><div class="grid map">'+card(`Parcela ${p.uid} · ${p.place}`,`${num(p.area_ha,0)} ha · falsa cor (infravermelho, vermelho, verde). Contorno amarelo; vegetação avermelhada; água em azul; pixels excluídos em cinza.`,
+  `<div class="tools"><select id="parcel">${SAT.parcels.map(x=>`<option ${x.uid===T.uid?'selected':''} value="${x.uid}">${x.uid} · ${x.place}</option>`).join('')}</select></div><div class="grid k2">${fig('jul','julho de 2024')}${fig('sep','setembro de 2024')}</div>`)+
+  card('Leitura da parcela','Sentinel-2, PRODES e INPE',table(['Data','NDVI','Água (ha)','Válido (%)'],obs.map(o=>[o.date,num(o.ndvi,2),num(o.water_ha,1),num(o.valid_pct,0)]))+'<h2 style="margin-top:14px">Por ano</h2>'+table(['Ano','PRODES (ha)','Focos'],annual.map(a=>[a.year,num(a.prodes_ha,1),a.fires])))+'</div>'+
+  `<div class="tools">Série mensal <select id="series">${series.map(u=>`<option ${u===T.series?'selected':''}>${u}</option>`).join('')}</select></div><div class="grid k2">`+
+  lines('Água detectada (ha)','Sentinel-2 por mês, 2017–2025. Mês sem cena válida fica em branco. Não mede volume nem qualidade.',month,'water_ha',1)+lines('Chuva no recorte (mm)','Estimativa mensal em grade de 0,05°.',month,'rain_mm',0)+'</div>'+
+  card('Verificação visual de um polígono PRODES (P05-2020)','Linha amarela: interseção com o perímetro histórico. Vermelho: forte resposta no infravermelho próximo. Dados Copernicus Sentinel modificados.',
+  '<div class="grid k4">'+SAT.photos.map(f=>{const c=SAT.checks.find(x=>x.uid===f.uid&&x.date===f.date);return `<figure style="margin:0"><img loading="lazy" alt="${f.date}" style="width:100%;border-radius:6px" src="data:image/png;base64,${f.png}"><figcaption class="sub">${f.date.slice(6)}/${f.date.slice(4,6)}/${f.date.slice(0,4)}${c?` · NDVI ${num(c.ndvi,2)} (entorno ${num(c.ring,2)})`:''}</figcaption></figure>`}).join('')+'</div>');
+}
+
+let tier='comparável';
+P.site=valid()[0]||0;
+function corpusPage(){
+  const C=D.corpus;
+  if(!C)return card('Acervo inteiro ainda não calculado','Rode pipeline.py --corpus e gere o painel de novo.','');
+  const s=C.summary,t=s.by_tier[tier];
+  const funnel=[['PDFs distintos',s.documents],['Documentos analisados',s.documents_analysed],['Blocos de critérios analisados',s.blocks_analysed],['Auditorias sem repetição',s.audits_unique]];
+  return '<div class="grid k4">'+funnel.map(([l,v])=>`<div class="card kpi"><b>${num(v)}</b><span>${l}</span></div>`).join('')+'</div>'+
+  '<div class="card warn" style="margin-bottom:16px"><p style="margin:0">Identidade definida por regra (certificado, nome, datas), sem conferência humana. '+`${s.audits_unidentified} auditorias sem nome identificado, ${s.audits_without_date} sem data. Versões da norma sem catálogo não recebem C pela mesma regra: não compare os dois recortes.</p></div>`+
+  `<div class="tools">Recorte <select id="tier">${Object.keys(s.by_tier).map(k=>`<option ${k===tier?'selected':''}>${k}</option>`).join('')}</select></div>`+
+  card('Resultado por critério',`Cada barra soma ${num(t.audits)} auditorias · cobertura geral ${num(t.coverage_pct,1)}%`,legend(states)+'<div class="scroll"><table><tr><th>Critério</th><th style="text-align:left">Composição</th><th>Cobertura</th></tr>'+C.criteria.filter(r=>r.tier===tier).map(r=>`<tr><td style="width:56px">${r.criterion}</td><td style="width:75%">${stack(r)}</td><td>${num(r.coverage_pct,1)}%</td></tr>`).join('')+'</table></div>')+
+  '<div style="height:16px"></div>'+card('Por ano','Mesmo recorte selecionado',table(['Ano','Auditorias','C','NC','SE','Cobertura'],C.years.filter(r=>r.tier===tier).map(r=>[r.year,r.audits,r.C,r.NC,r.SE,num(r.coverage_pct,1)+'%'])));
+}
+
+/* Regra x evidência: tem página própria, mais leve */
+function rulePage(){return card('O que o relatório diz bate com o que o satélite mostra?','A comparação dentro do imóvel do CAR fica numa página separada, mais leve.','<a href="Confronto.html"><button class="b">Abrir a comparação</button></a>')}
+
+const PAGES=[['Síntese',overview],['Acervo inteiro',corpusPage],['Regra x evidência',rulePage],['Fazendas e entorno',farmsPage],['Brasil',brazilPage],['Satélite',satPage],['Tempo e grupos',time],['Território',territory],['Método',method]];
+let page=Math.max(0,PAGES.findIndex((_,i)=>location.hash==='#'+i));
+function render(){
+  $('#nav').innerHTML=PAGES.map(([n],i)=>`<button data-page="${i}" aria-selected="${i===page}">${n}</button>`).join('');
+  $('#main').innerHTML=PAGES[page][1]();
+  $('#tip').style.display='none';
+}
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.dataset.page!==undefined){page=+t.dataset.page;history.replaceState(null,'','#'+page);render()}
+  else if(t.dataset.radius){P.radius=+t.dataset.radius;render()}
+  else if(t.closest('[data-site]')){e.preventDefault();P.site=+t.closest('[data-site]').dataset.site;render();scrollTo(0,0)}
+  else if(t.closest('[data-mun]')){e.preventDefault();N.sel=t.closest('[data-mun]').dataset.mun;render()}
+  else if(t.closest('[data-parcel]')){T.uid=t.closest('[data-parcel]').dataset.parcel;render()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='tier'){tier=t.value;render()}
+  else if(t.id==='certyear'){certYear=+t.value;N.year=certYear;render()}
+  else if(t.id==='metric'){N.metric=t.value;if(N.metric.startsWith('cert')&&!CERT.years[N.year])N.year=certYear;render()}
+  else if(t.id==='uf'){N.uf=t.value;render()}
+  else if(t.id==='bryear'){N.year=+t.value;render()}
+  else if(t.id==='cited'){N.cited=t.checked;render()}
+  else if(t.id==='parcel'){T.uid=t.value;render()}
+  else if(t.id==='series'){T.series=t.value;render()}
+  else if(t.id==='find'){const m=MUN.find(x=>`${x.name} (${x.uf})`===t.value);if(m){N.sel=m.code;N.uf=m.uf;render()}}
+  else if(t.id==='site'){P.site=+t.value;render()}
+  else if(t.id==='pyear'){P.year=+t.value;render()}
+});
+document.addEventListener('mousemove',e=>{
+  const tip=$('#tip'),t=e.target.closest&&e.target.closest('[data-tip]');
+  if(!t){tip.style.display='none';return}
+  tip.textContent=t.dataset.tip;tip.style.display='block';
+  tip.style.left=Math.min(e.clientX+14,innerWidth-290)+'px';tip.style.top=e.clientY+14+'px';
+});
+render();
+</script>
+</body>
+</html>

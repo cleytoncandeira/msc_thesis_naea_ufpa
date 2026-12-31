@@ -2,6 +2,14 @@
 
 Base local para a pesquisa sobre certificação da soja e auditorias de produção responsável no NAEA/UFPA. Uma execução gera uma edição do banco DuckDB, as tabelas de rastreabilidade e um painel HTML que funciona offline. Os dados incorporados ao painel incluem nomes e trechos dos relatórios. Mantenha os resultados em ambiente privado até revisar sua divulgação.
 
+## Fazendas e entorno
+
+`atualizar_mapas.bat` (duplo clique no Windows) calcula o acervo, baixa a malha municipal (IBGE), o PRODES dos locais auditados (todos os biomas) e o NDVI (Sentinel-2), e gera painel e figuras. Os recortes em torno das coordenadas são enviados a esses serviços públicos. Itens com falha ficam como "sem dado"; rodar de novo completa. Sem o download, o painel mostra focos no Brasil todo e PRODES só na região do piloto.
+
+## Acervo inteiro
+
+`python pipeline.py --corpus` classifica todos os blocos, com identidade definida por regra (certificado, nome, datas). Saída em `corpus/` da edição, com a decisão de cada bloco em `identity.csv`. Não substitui o recorte revisado. Rode antes de `--panel` para preencher a aba Acervo inteiro.
+
 ## Executar no Windows
 
 Use Python 3.12 e PowerShell na raiz do projeto. Se precisar criar o ambiente, execute `py -3.12 -m venv .venv` uma vez.
@@ -25,6 +33,25 @@ Por padrão a entrada é `outputs/extraction_v203`. A reprodução utiliza `page
 ```
 
 Para PDFs digitalizados, disponibilize o Tesseract com por, eng e spa. Confira o diagnóstico de OCR no resumo da extração. A análise de blocos requer pelo menos uma sequência completa reconhecida de 28 códigos. Relatórios fora desse padrão aparecem na cobertura quando há blocos no corpus.
+
+## Resultados consolidados e fontes
+
+```powershell
+& .\.venv\Scripts\python.exe .\pipeline.py --verify-data
+& .\.venv\Scripts\python.exe .\pipeline.py --results
+```
+
+`--results` lê a síntese publicada, confere os hashes e grava `results/<hash>/` na edição: `RESULTADOS.md`, `audits.csv`, `by_year.csv`, `criteria.csv`, `groups.csv`, `sensitivity.csv`, `checks.csv`, `se_review.csv` e `summary.json`. Não relê PDFs nem muda classificações. O indicador principal é o saldo observado entre C e NC, com a cobertura ao lado. SE fica fora do saldo. Auditorias com textos idênticos no mesmo ano e versão são contadas uma vez. Os painéis HTML anteriores ainda usam a convenção SE = −1. Camadas de dados em [data/README.md](data/README.md), agentes e regras de manutenção em [AGENTS.md](AGENTS.md).
+
+## Painel e figuras
+
+```powershell
+.venv\Scripts\python.exe pipeline.py --panel
+.venv\Scripts\python.exe -m pip install -r requirements-figures.txt
+.venv\Scripts\python.exe pipeline.py --figures
+```
+
+`--panel` cobre os 5.570 municípios (soja mapeada e vegetação nativa do MapBiomas, focos do INPE), localiza as coordenadas citadas nas auditorias e traz as análises Sentinel-2 do piloto. Também recalcula soja, cobertura, focos e PRODES das fontes em `outputs/observatorio/territory_sources`, confere com a edição territorial anterior e grava um HTML autônomo (mapas interativos) em `panel/` na edição atual. `--figures` gera PNG, PDF e legendas em `figures/`. O painel cita grupos e coordenadas: não o publique.
 
 ## Estrutura
 
@@ -177,10 +204,6 @@ Apenas trechos originais de blocos com pista exclusiva 4.0 podem entrar. A chave
 
 Com Ollama local em execução, use ollama pull qwen3:8b e depois python pipeline.py --pilot 5. O comando lê a última edição e limita novas chamadas ao servidor local. Repita para avançar em lotes. A opção --pilot 155 cobre até 155 novas chamadas. O cache na edição inclui a identidade do modelo e a requisição na chave. Respostas inválidas ficam em U e podem ser tentadas novamente. model_suggestions.csv contém propostas, justificativas e trechos citados. Compare com decisões independentes por indicador antes de promover qualquer proposta.
 
-## Limpeza
-
-python pipeline.py --cleanup-empty remove apenas diretórios vazios nas árvores scripts, notebooks, experiments e legacy da raiz. Preserva arquivos, links, junções, insumos e resultados. Não use git clean para essa finalidade.
-
 ### Conferência do piloto
 
 Com model_suggestions.csv existente, --pilot 0 também produz pilot_audit.csv sem chamar Ollama. O arquivo de entrada é preservado. Nos arquivos antigos, model_status mantém a proposta do modelo. status registra a saída após controles conservadores e control explica a regra aplicada. Nos arquivos antigos, justificativa pertence ao modelo original. Releia a evidência quando houver divergência. A comparação exige os textos da mesma edição. Guarde o CSV original antes de iniciar novas chamadas. A mudança de instruções invalida as chaves de cache do piloto anterior.
@@ -309,3 +332,44 @@ A execução `python pipeline.py --all` também gera Estatisticas_RTRS.html e oi
 O recorte base utiliza uma posição por chave de auditoria candidata e critério. Pontos = C − NC − SE. O escore é o saldo por cem posições classificadas. U fica indeterminado e NA sai da base aplicável. O painel explicita cobertura, limites extremos, intervalos bootstrap por nome, comparação de anos adjacentes e sensibilidade à retirada de cada critério. O ano pertence ao bloco associado. As datas dos fatos e o ano do bloco podem divergir.
 
 Os registros de produção são contados uma vez por evento e critério mencionado e fracionados entre princípios distintos nas correlações e perfis. Perfis de Ward usam a composição entre nomes com eventos. As correlações de Spearman usam contagens fracionadas por auditoria e permutação bilateral, com Holm nos dois recortes principais. Os dois filtros adicionais avaliam sensibilidade descritiva. Ausência de evento, identidade jurídica, reincidência e classificação de cumprimento exigem verificação própria. O painel não modifica os escores existentes.
+
+## Coordenadas dos relatórios
+
+Lidas em graus-minutos-segundos ou decimais, com ou sem hemisfério, inclusive nas tabelas de
+unidades de certificados em grupo (`coordinates.py`). Quando latitude e longitude vêm separadas
+por outras colunas, o ponto só vale se o relatório escreve o município onde ele cai. Coordenadas
+impossíveis (ex.: 73 minutos) são recusadas, não corrigidas.
+
+## Regra x evidência
+
+A página `Confronto.html`, na pasta do painel, apresenta a comparação (uso local).
+O veredito do certificado vale para todas as unidades do grupo: `confronto_imoveis.csv` o repete
+em cada imóvel, com o satélite daquele imóvel. Isso é atribuição do certificado, não verificação
+de campo, porque o certificador visita uma amostra das fazendas. Auditoria sem coordenada própria
+usa os imóveis de outra auditoria do mesmo certificado e fica marcada como `emprestada`.
+
+`filiais.csv` lista as fazendas pelo nome, como escritas nas tabelas de unidades, com o que diz o
+relatório que ampara cada uma; `filiais_cobertura.csv` compara, por auditoria, os membros que o
+relatório declara com os nomes lidos e localizados. A leitura dos nomes é automática e incompleta:
+confira no PDF antes de citar. O `Confronto.html` abre na visão por filial, com filtro por grupo e busca
+por nome; a visão por auditoria continua disponível.
+
+`Analise_filiais.html` e `filiais_imoveis.csv` analisam um imóvel do CAR por linha: confere a área do CAR com a
+escrita no relatório e separa desmatamento e fogo em antes, durante e depois das auditorias.
+
+`atualizar_agua.bat` baixa do Sentinel-2 a água visível num raio de 5 km de cada local e gera
+`Analise_agua.html`. São índices ópticos (turbidez e clorofila) em rios e reservatórios largos, sem
+calibração de campo: não medem agrotóxico, nutriente, coliforme nem água subterrânea.
+Para desmatamento (critério 4.4) e fogo (indicador 4.2.1) compara o que o relatório **declara**
+(`declarations.py`) com o PRODES (≥ 6,25 ha desde 2017) e os focos de calor dentro do imóvel do CAR
+que contém a coordenada citada. Isso é diferente da classe C/NC/SE da matriz, que mede se o critério
+inteiro ficou demonstrado. O CAR é o atual do SICAR, não o do ano auditado. Divergência não é prova
+de infração.
+
+## Fechamento do estudo
+
+[FECHAMENTO.md](FECHAMENTO.md) reúne pergunta, funis, critérios, resultados e limites. A pasta do
+painel traz as tabelas correspondentes (`estudo_*.csv`, `declaracoes.csv`) e as planilhas de
+validação humana (`validacao_*.csv`, `validacao_instrucoes.txt`). As planilhas preenchidas vão em
+`outputs/observatorio/validacao/leitor_NOME.csv`; rode `python pipeline.py --panel` e a concordância
+sai em `concordancia.csv`.

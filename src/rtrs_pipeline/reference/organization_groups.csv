@@ -1,0 +1,21 @@
+pattern,group,basis
+amaggi|agropecuaria maggi,Amaggi,grafias da mesma marca
+dreyfus|\bldc\b,Louis Dreyfus (LDC),grafias da mesma marca
+cat sorriso,CAT Sorriso,grafias do mesmo clube
+cresol,Cresol,grafias da mesma cooperativa
+slc,SLC Agrícola,grafias da mesma empresa
+bunge,Bunge,grafias da mesma marca
+alianca da terra,Aliança da Terra,gestor de grupo mantido separado de Produzindo Certo
+produzindo certo,Produzindo Certo,gestor de grupo mantido separado de Aliança da Terra
+cj selecta,CJ Selecta,grafias da mesma empresa
+horita,Horita,grafias do mesmo grupo
+serra da pintura,Serra da Pintura,grafias do mesmo grupo
+cataratas do iguacu,Cataratas do Iguaçu / Gebana,grafias do mesmo nome
+cerquality,Cerquality,grafias do mesmo nome
+\bggf\b,GGF Agro,grafias do mesmo nome
+terra santa,Terra Santa Agro,grafias do mesmo nome
+o telhar,O Telhar,grafias do mesmo nome
+bom jesus agropecuaria,Bom Jesus Agropecuária,grafias do mesmo nome
+inacio carlos urban,Inácio Carlos Urban e outros,grafias do mesmo nome
+fundacao de apoio a pesquisa do corredor,FAPCEN,grafias do mesmo nome
+josiani moraes,Josiani Moraes da Silva,grafias do mesmo nome

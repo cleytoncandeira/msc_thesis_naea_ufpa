@@ -8,24 +8,24 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 from rtrs_pipeline import identity_review, local_model
-from rtrs_pipeline.runner import build, nc_history, page_verify, run_all
 
 
-def cleanup(root):
-    def visit(folder):
-        if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
-            return
-        for item in folder.iterdir():
-            if item.is_dir():
-                visit(item)
-        try:
-            folder.rmdir()
-        except OSError:
-            return
-        print("Pasta vazia removida", folder)
+def build(*args):
+    """Edição completa. Bibliotecas de PDF e banco são carregadas só aqui."""
+    from rtrs_pipeline.runner import build as run
 
-    for name in ("scripts", "notebooks", "experiments", "legacy"):
-        visit(root / name)
+    return run(*args)
+
+
+def latest_edition(dest):
+    """Edição publicada em LATEST."""
+    return dest / (dest / "LATEST").read_text().strip()
+
+
+def show(page, no_browser):
+    print(page)
+    if not no_browser:
+        webbrowser.open(Path(page).resolve().as_uri())
 
 
 def main():
@@ -114,7 +114,46 @@ def main():
         type=int,
         help="Revisar menções de fazendas via Ollama local",
     )
-    src.add_argument("--cleanup-empty", action="store_true")
+    src.add_argument(
+        "--panel",
+        action="store_true",
+        help="Recalcular camadas geográficas e gerar o painel autônomo",
+    )
+    src.add_argument(
+        "--figures",
+        action="store_true",
+        help="Gerar figuras científicas do último painel (requer matplotlib)",
+    )
+    src.add_argument(
+        "--fetch-geo",
+        action="store_true",
+        help="Baixar malha municipal, PRODES e NDVI dos locais auditados (usa internet)",
+    )
+    src.add_argument(
+        "--fetch-water",
+        action="store_true",
+        help="Baixar do Sentinel-2 a água visível no raio dos locais auditados (usa internet)",
+    )
+    src.add_argument(
+        "--corpus",
+        action="store_true",
+        help="Analisar o acervo inteiro, com identidade resolvida por regra",
+    )
+    src.add_argument(
+        "--results",
+        action="store_true",
+        help="Consolidar e conferir os resultados da síntese, sem reler PDFs",
+    )
+    src.add_argument(
+        "--catalog-data",
+        action="store_true",
+        help="Registrar hashes das fontes externas em data/catalog",
+    )
+    src.add_argument(
+        "--verify-data",
+        action="store_true",
+        help="Conferir as fontes externas contra o catálogo",
+    )
     src.add_argument(
         "--pilot",
         type=int,
@@ -187,18 +226,10 @@ def main():
     if args.confirmation and not args.all:
         parser.error("--confirmation requer --all")
     dest = args.output.resolve()
-    if args.expand_geo:
-        from rtrs_pipeline.runner import expand_geo
-
-        root = dest / (dest / "LATEST").read_text().strip()
-        print(expand_geo(root, args.expand_geo))
-        if not args.no_browser:
-            webbrowser.open((root / "Observatorio_Integrado_RTRS.html").as_uri())
-        return
     if args.finalize:
         from rtrs_pipeline.runner import finalize
 
-        root = dest / (dest / "LATEST").read_text().strip()
+        root = latest_edition(dest)
         print(
             finalize(
                 root, args.verify_pdfs or ROOT / "data/external_data/audit_reports"
@@ -210,7 +241,7 @@ def main():
     if args.consolidate:
         from rtrs_pipeline.runner import consolidate
 
-        root = dest / (dest / "LATEST").read_text().strip()
+        root = latest_edition(dest)
         print(consolidate(root))
         if not args.no_browser:
             webbrowser.open((root / "Observatorio_Integrado_RTRS.html").as_uri())
@@ -218,41 +249,35 @@ def main():
     if args.brazil:
         from rtrs_pipeline.runner import brazil
 
-        page = brazil(dest / (dest / "LATEST").read_text().strip())
-        print(page)
-        if not args.no_browser:
-            webbrowser.open(page.resolve().as_uri())
+        page = brazil(latest_edition(dest))
+        show(page, args.no_browser)
         return
     if args.agents:
         from rtrs_pipeline.runner import agents
 
-        print(agents(dest / (dest / "LATEST").read_text().strip(), args.local_pairs))
+        print(agents(latest_edition(dest), args.local_pairs))
         return
     if args.landscape:
         from rtrs_pipeline.runner import landscape
 
-        page = landscape(dest / (dest / "LATEST").read_text().strip())
-        print(page)
-        if not args.no_browser:
-            webbrowser.open(page.resolve().as_uri())
+        page = landscape(latest_edition(dest))
+        show(page, args.no_browser)
         return
     if args.longitudinal or args.national:
         from rtrs_pipeline.runner import longitudinal, national
 
-        folder = dest / (dest / "LATEST").read_text().strip()
+        folder = latest_edition(dest)
         page = (national if args.national else longitudinal)(
             folder,
             args.verify_pdfs or ROOT / "data/external_data/audit_reports",
             args.sigef,
         )
-        print(page)
-        if not args.no_browser:
-            webbrowser.open(page.as_uri())
+        show(page, args.no_browser)
         return
     if args.observatory or args.territory or args.orbit:
         from rtrs_pipeline.runner import observatory, orbital, territorial
 
-        folder = dest / (dest / "LATEST").read_text().strip()
+        folder = latest_edition(dest)
         page = (
             (orbital if args.orbit else territorial)(
                 folder, args.verify_pdfs or ROOT / "data/external_data/audit_reports"
@@ -260,14 +285,12 @@ def main():
             if args.territory or args.orbit
             else observatory(folder)
         )
-        print(page)
-        if not args.no_browser:
-            webbrowser.open(page.as_uri())
+        show(page, args.no_browser)
         return
     if args.synthesis:
         from rtrs_pipeline.runner import synthesize
 
-        folder = dest / (dest / "LATEST").read_text().strip()
+        folder = latest_edition(dest)
         print(
             synthesize(
                 folder,
@@ -279,7 +302,7 @@ def main():
     if args.review_only:
         from rtrs_pipeline.runner import resume_review
 
-        folder = dest / (dest / "LATEST").read_text().strip()
+        folder = latest_edition(dest)
         print(
             resume_review(
                 folder,
@@ -291,7 +314,9 @@ def main():
         )
         return
     if args.all:
-        folder = dest / (dest / "LATEST").read_text().strip()
+        from rtrs_pipeline.runner import run_all
+
+        folder = latest_edition(dest)
         print(
             run_all(
                 folder,
@@ -303,19 +328,20 @@ def main():
             )
         )
         return
-    if args.cleanup_empty:
-        cleanup(ROOT)
-        return
     if args.identity_pilot is not None:
         if args.identity_pilot < 0:
             parser.error("Limite negativo")
-        folder = dest / (dest / "LATEST").read_text().strip()
+        folder = latest_edition(dest)
+        from rtrs_pipeline.runner import nc_history
+
         out = nc_history.build(folder)
         identity_review.run(out, args.identity_pilot)
         print(out)
         return
     if args.nc_history:
-        folder = dest / (dest / "LATEST").read_text().strip()
+        folder = latest_edition(dest)
+        from rtrs_pipeline.runner import nc_history, page_verify
+
         print(nc_history.build(folder))
         if args.verify_pdfs is not None:
             checks = page_verify.verify(folder, args.verify_pdfs)
@@ -329,7 +355,7 @@ def main():
     if args.pilot is not None:
         if args.pilot < 0:
             parser.error("Limite negativo")
-        folder = dest / (dest / "LATEST").read_text().strip()
+        folder = latest_edition(dest)
         local_model.run(folder, args.pilot)
         print(folder)
         return
@@ -350,9 +376,7 @@ def main():
         page = folder / "Observatorio_Integrado_RTRS.html"
     if not page.is_file():
         raise FileNotFoundError(page)
-    print(page)
-    if not args.no_browser:
-        webbrowser.open(page.as_uri())
+    show(page, args.no_browser)
 
 
 if __name__ == "__main__":
